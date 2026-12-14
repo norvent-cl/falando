@@ -1,0 +1,42 @@
+name: Llamadas de Falando
+
+on:
+  schedule:
+    - cron: '50 * * * *'   # cada hora a los :50; el script decide si toca llamar
+  workflow_dispatch:
+    inputs:
+      probar:
+        description: 'Llamar ahora para probar'
+        type: boolean
+        default: true
+
+jobs:
+  llamar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ¿Toca llamar?
+        id: hora
+        run: node scripts/hora.mjs
+        env:
+          CALL_HOURS: ${{ vars.CALL_HOURS || '11,16' }}
+          TZ_NAME: ${{ vars.TZ_NAME || 'America/Santiago' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+
+      - name: Esperar la hora exacta
+        if: steps.hora.outputs.llamar == 'true' && steps.hora.outputs.espera != '0'
+        run: sleep ${{ steps.hora.outputs.espera }}
+
+      - name: Preparar
+        if: steps.hora.outputs.llamar == 'true'
+        run: npm install --no-audit --no-fund --no-save web-push@3.6.7
+
+      - name: Llamar al teléfono
+        if: steps.hora.outputs.llamar == 'true'
+        run: node scripts/llamar.mjs
+        env:
+          VAPID_PUBLIC: ${{ secrets.VAPID_PUBLIC }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
