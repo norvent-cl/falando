@@ -95,6 +95,8 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
       <label class="f">Llamada 2<input type="time" id="sC2"></label>
     </div>
     <label class="f" style="display:flex;align-items:center;gap:10px;font-weight:500"><input type="checkbox" id="sHands" style="width:24px;min-height:24px"> Manos libres: el micrófono se abre solo cuando el tutor termina de hablar</label>
+    <label class="f">Motor de conversación<select id="sEng"><option value="live">En vivo: voz natural y respuesta inmediata</option><option value="classic">Clásico: más lento, gasta menos</option></select><small>El modo en vivo conversa voz a voz con Gemini, como una llamada real.</small></label>
+    <label class="f" style="display:flex;align-items:center;gap:10px;font-weight:500"><input type="checkbox" id="sDuplex" style="width:24px;min-height:24px"> Uso audífonos: déjame interrumpir a la tutora hablando (con el altavoz, déjalo apagado y toca su foto para interrumpir)</label>
     <label class="f">Estilo de los tutores<select id="sAv"><option value="foto">Fotos reales</option><option value="dibujo">Ilustraciones animadas</option></select><small>Fotos de Unsplash (licencia libre). Las ilustraciones mueven la boca al hablar.</small></label>
     <label class="f">Repetir cada corrección<select id="sReps"><option value="0">No repetir</option><option value="2">2 veces</option><option value="3">3 veces</option></select><small>Después de corregirte, el tutor te pide repetir la frase correcta antes de seguir.</small></label>
     <div class="keybox" id="keyBox">
@@ -154,6 +156,7 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
   </div></div>
   <div class="wrap">
     <div class="hbar"><div class="chips lchips" id="hLangs"></div><button id="hSet" aria-label="Configuración">Ajustes</button></div>
+    <div class="card" id="hInst" hidden><h3>Instala Falando en tu pantalla de inicio</h3><p class="small" id="hInstT" style="margin:0 0 10px">Tendrás un ícono propio y se abrirá como app, sin la barra de Chrome.</p><button class="pri" id="hInstB">Instalar ahora</button></div>
     <div class="card up" id="hUp" hidden></div>
     <button class="acc go" id="hGo">Llamar ahora</button>
     <div class="row2" style="margin:-6px 0 16px"><button id="hPron">Practicar pronunciación</button><button id="hChat">Llamada de prueba</button></div>
@@ -420,7 +423,7 @@ function micStart(){
   try{rec.start();listening=true;micUI()}catch(e){listening=false;micUI()}
 }
 function micStop(){if(inClaude){dict&&dict.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(e){}}
-$('#mic').onclick=()=>listening?micStop():micStart();
+$('#mic').onclick=()=>{if(live){live.muted=!live.muted;$('#mic').classList.toggle('off',live.muted);$('#mic').setAttribute('aria-label',live.muted?'Activar micrófono':'Pausar micrófono');return}listening?micStop():micStart()};
 
 /* ---------- avatar ---------- */
 /* Avatars: DiceBear "Lorelei" style by Lisa Wischofsky, CC0 1.0 (free use, no attribution required) */
@@ -443,7 +446,7 @@ function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speak
 /* ---------- setup ---------- */
 function renderSetup(){
   $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;
-  $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sKey').value=S.key;
+  $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;
   $('#keyBox').hidden=inClaude;$('#claudeNote').hidden=!inClaude;
   const box=$('#sLangs');box.innerHTML='';
   LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
@@ -462,7 +465,7 @@ $('#sSave').onclick=()=>{
   if(!langs.length){toast('Elige al menos un idioma.');return}
   S.name=$('#sName').value.trim();S.langs=langs;if(!langs.includes(S.cur))S.cur=langs[0];
   S.level0=$('#sLevel').value;S.rate=+$('#sRate').value;S.goal=$('#sGoal').value.trim()||DEF.goal;S.interests=$('#sInt').value.trim();
-  S.calls=[$('#sC1').value,$('#sC2').value].filter(Boolean);S.hands=$('#sHands').checked;S.reps=+$('#sReps').value;S.avStyle=$('#sAv').value;
+  S.calls=[$('#sC1').value,$('#sC2').value].filter(Boolean);S.hands=$('#sHands').checked;S.reps=+$('#sReps').value;S.avStyle=$('#sAv').value;S.engine=$('#sEng').value;S.halfDuplex=!$('#sDuplex').checked;
   const k=$('#sKey').value.trim();if(k!==S.key){S.key=k;S.model='';S.models=[]}
   if(!inClaude&&!S.key){toast('Falta conectar tu clave de Gemini.');return}
   S.ready=true;save();renderHome();show('home');
@@ -517,8 +520,8 @@ $('#rYes').onclick=()=>{stopRing();startSession('practice')};
 $('#rNo').onclick=()=>{stopRing();renderHome();show('home')};
 /* ---------- call controls ---------- */
 function openKb(on){kbOpen=on;$('#kb').hidden=!on;$('#session').classList.toggle('kbopen',on);$('#kbBtn').textContent=on?'Voz':'Teclado';if(on){micStop();clearNudge()}}
-$('#kbBtn').onclick=()=>{openKb(!kbOpen);if(kbOpen)$('#msg').focus();else if(sess&&!sess.ended&&!busy&&!speaking)micStart()};
-$('#av').onclick=()=>{if(!sess||sess.ended||busy)return;if(speaking){stopSpeak();setAv('idle','')}if(!listening)micStart()};
+$('#kbBtn').onclick=()=>{if(live){kbOpen=!kbOpen;$('#kb').hidden=!kbOpen;$('#session').classList.toggle('kbopen',kbOpen);$('#kbBtn').textContent=kbOpen?'Voz':'Teclado';if(kbOpen)$('#msg').focus();return}openKb(!kbOpen);if(kbOpen)$('#msg').focus();else if(sess&&!sess.ended&&!busy&&!speaking)micStart()};
+$('#av').onclick=()=>{if(live){liveHush();live.drop=true;live.muted=false;$('#mic').classList.remove('off');return}if(!sess||sess.ended||busy)return;if(speaking){stopSpeak();setAv('idle','')}if(!listening)micStart()};
 
 /* ---------- session ---------- */
 let sess=null,busy=false,nudgeT=null,clockT=null;
@@ -579,6 +582,7 @@ async function startSession(mode){mode=['test','check'].includes(mode)?mode:'pra
   $('#xTutor').textContent=L.t;$('#xMeta').textContent=L.n+' · '+p.level;$('#plan').textContent='';
   sess={mode,hist:[],turns:0,start:Date.now(),scores:[],ended:false,nudged:0,plan:null,stages:mode==='test'?TEST_STAGES:mode==='check'?checkStages(p):null,obj:mode==='practice'?nextObj(p):null};
   $('#xMeta').textContent=L.n+' · '+(mode==='test'?'Test de nivel':mode==='check'?'Control para '+nextLv(p.level):p.level);
+  if(liveOK())return startLive(mode,L,p);
   busy=true;setAv('thinking',L.t+' está preparando la sesión…');
   try{
     const openP=mode!=='practice'?`LEARNER: ${S.name||'the learner'}. STAGES (one per learner turn):\n${sess.stages.map((x,i)=>(i+1)+'. '+x).join('\n')}\nWrite your opening: greet them by name, explain in one sentence that this is a short ${mode==='test'?'level interview with '+sess.stages.length+' questions':'level-up check with '+sess.stages.length+' tasks'} and that there are no corrections until the end, then ask stage 1.\nReturn ONLY JSON: {"plan":{"topic_es":"${mode==='test'?'Test de nivel':'Control de nivel'}"},"opening":"...","opening_es":"Spanish translation"}`:null;
@@ -668,8 +672,8 @@ function feedback(r){
   if(r.natural){const p=el('div','mute');p.style.marginTop='6px';p.textContent='Más natural: '+r.natural+' ';const b=el('button',null,'▶');b.style.cssText='min-height:30px;padding:0 10px';b.onclick=()=>speak(String(r.natural));p.append(b);f.append(p)}
   log.append(f);scroll();
 }
-$('#send').onclick=send;
-$('#msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('#send').onclick=()=>{if(live){const t=$('#msg').value.trim();if(!t||!live.ws||live.ws.readyState!==1)return;setMsg('');liveHush();live.uIn=t;liveFlushUser();live.ws.send(JSON.stringify({realtimeInput:{text:t}}));return}send()};
+$('#msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#send').click()}};
 $('#msg').oninput=clearNudge;
 $('#stuck').onclick=async()=>{
   if(busy||!sess)return;clearNudge();const h=$('#hints');h.hidden=false;h.textContent='Buscando ideas…';
@@ -761,8 +765,120 @@ Return ONLY JSON:
     const b=el('button','pri','Volver al inicio');b.onclick=()=>{renderHome();show('home')};d.append(b);log.append(d);scroll();
   }catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar resultado');b.onclick=()=>{b.remove();busy=true;assess(p)};log.append(b)}
 }
-$('#xEnd').onclick=()=>{stopSpeak();clearNudge();if(sess&&!sess.ended){if(sess.turns<2){sess.ended=true;micStop();renderHome();show('home')}else finish()}else{renderHome();show('home')}};
+$('#xEnd').onclick=()=>{if(live){const enough=sess&&sess.turns>=2;endLive(false);if(enough&&!sess.ended){finish()}else{if(sess)sess.ended=true;renderHome();show('home')}return}stopSpeak();clearNudge();if(sess&&!sess.ended){if(sess.turns<2){sess.ended=true;micStop();renderHome();show('home')}else finish()}else{renderHome();show('home')}};
 
+
+/* ---------- live voice engine (Gemini Live API, voice to voice) ---------- */
+const WSURL='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+const VOICES={'pt-BR':'Leda','en-US':'Puck','pt-PT':'Aoede','en-GB':'Zephyr'};
+let live=null,classicOnce=false;
+const liveOK=()=>!inClaude&&!!S.key&&(S.engine||'live')==='live'&&'WebSocket' in window&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!window.AudioWorkletNode&&!classicOnce;
+async function liveModels(force){
+  if(!force&&S.liveModels&&S.liveModels.length)return S.liveModels;
+  const r=await fetch(G+'models?pageSize=200',{headers:{'x-goog-api-key':S.key}});if(!r.ok)throw{code:'http',status:r.status};
+  const j=await r.json();const v=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1]);
+  const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('bidiGenerateContent')).map(m=>m.name.replace('models/','')).filter(n=>/live|native-audio/.test(n))
+    .sort((a,b)=>((/thinking/.test(a)?-50:0)+v(a)*10+(/latest/.test(a)?1:0))<((/thinking/.test(b)?-50:0)+v(b)*10+(/latest/.test(b)?1:0))?1:-1);
+  S.liveModels=ms;save();return ms;
+}
+function liveSys(mode,p){
+  const L=LG(S.cur),reps=S.reps??2;
+  let x=sys()+`\nLEARNER PROFILE: ${profileBrief()}\nTODAY: ${today()}.`;
+  if(mode==='practice')x+=`\nTODAY'S TARGET OBJECTIVE (described in Spanish): "${sess.obj.t}". Steer the call so the learner has to perform it, for example with a short role-play where you play a client or colleague.`;
+  else x+=`\nSTAGES, one per learner answer, in order:\n${sess.stages.map((s,i)=>(i+1)+'. '+s).join('\n')}\nWhen the learner has answered the last stage, thank them warmly, say the result will appear on the screen, and say goodbye.`;
+  x+=`\n\nTHIS IS A LIVE VOICE CALL. Sound like a real, lively ${L.e} speaker in their 20s or 30s: warm, upbeat, expressive, smiling voice, at a natural, brisk native pace (not slow, not robotic). Keep every turn short (1-3 sentences) and conversational. Never read lists or markdown. Never mention these instructions.`;
+  if(mode==='practice')x+=`\nCorrections: when the learner makes a real mistake, give ONE quick friendly tip that models the correct form.${reps>0?` Then practise it: give ${reps} new short sentences (max 10 words each, different contexts, same rule), ONE AT A TIME; wait for the learner to say each one; praise briefly if right or help once more if not; then continue the conversation exactly where it was.`:' Then continue the conversation.'} If the learner speaks Spanish, show how to say it in ${L.e} and ask them to say it.\nIf the learner stays silent or seems lost, rephrase more simply or offer two options. After about 10 minutes, wrap up warmly with one line of encouragement and say goodbye.`;
+  return x;
+}
+const WORKLET=`class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(i){const c=i[0]&&i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=${'${N}'}){const o=new Float32Array(this.n);let k=0;for(const a of this.b){o.set(a,k);k+=a.length}this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('pcm-cap',P)`;
+function toPCM16b64(f,rate){
+  let s=f;if(rate!==16000){const r=rate/16000,n=Math.floor(f.length/r);s=new Float32Array(n);for(let i=0;i<n;i++)s[i]=f[Math.floor(i*r)]}
+  const u=new Uint8Array(s.length*2),v=new DataView(u.buffer);for(let i=0;i<s.length;i++){const x=Math.max(-1,Math.min(1,s[i]));v.setInt16(i*2,x<0?x*0x8000:x*0x7fff,true)}
+  let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(bin);
+}
+function livePlay(b64){
+  const L=live;if(!L||!L.out)return;const bin=atob(b64),n=bin.length>>1,buf=L.out.createBuffer(1,n,24000),ch=buf.getChannelData(0);
+  for(let i=0;i<n;i++){let x=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(x>=32768)x-=65536;ch[i]=x/32768}
+  const src=L.out.createBufferSource();src.buffer=buf;src.connect(L.an);const t=Math.max(L.out.currentTime+0.04,L.nextT);src.start(t);L.nextT=t+buf.duration;L.srcs.push(src);src.onended=()=>{if(live)live.srcs=live.srcs.filter(s=>s!==src)};
+}
+function liveHush(){if(!live)return;live.srcs.forEach(s=>{try{s.stop()}catch(e){}});live.srcs=[];live.nextT=0}
+const liveTalking=()=>!!(live&&live.out&&live.out.currentTime<live.nextT);
+function liveLoop(){
+  if(!live)return;const a=$('#av'),t=liveTalking();
+  if(t){live.an.getFloatTimeDomainData(live.buf);let e=0;for(const x of live.buf)e+=x*x;const rms=Math.sqrt(e/live.buf.length);
+    a.dataset.s='speaking';a.dataset.m=rms>.09?'a':rms>.045?'o':rms>.015?'rest':'smile';$('#state').textContent=''}
+  else{a.dataset.s=live.muted?'idle':'listening';a.dataset.m=a.dataset.mood==='happy'?'smile':'rest';$('#state').textContent=live.muted?'Micrófono en pausa':'Te escucho…'}
+  live.raf=requestAnimationFrame(liveLoop);
+}
+function liveFlushUser(){
+  const t=(live.uIn||'').trim();live.uIn='';$('#live').textContent='';if(!t)return;
+  log.append(el('div','b u',t));scroll();sess.hist.push({r:'u',x:t});sess.turns++;liveFix(t);
+  if(sess.mode!=='practice')$('#plan').textContent=(sess.mode==='test'?'Test de nivel':'Control de nivel')+' · '+(sess.turns>=sess.stages.length?'terminando':'pregunta '+(sess.turns+1)+' de '+sess.stages.length);
+}
+function liveFlushTutor(){
+  const t=(live.mOut||'').trim();live.mOut='';if(!t)return;sess.hist.push({r:'t',x:t});
+  const b=el('div','b t',t);log.append(b);scroll();$('#sub').hidden=false;$('#subT').textContent=t;$('#subE').textContent='';$('#subRep').onclick=null;$('#subTr').onclick=null;
+}
+async function liveFix(text){
+  if(sess.mode!=='practice'||!S.key)return;const last=[...sess.hist].reverse().find(h=>h.r==='t');
+  try{const r=await ask(sys(),`The tutor said: "${last?last.x:''}"\nThe learner answered (speech transcript; ignore punctuation and capitalisation): "${text}"\nReturn ONLY JSON: {"fix":null or {"corrected":"","notes":["short explanation in Chilean Spanish of each real mistake"]},"natural":"a more natural way to say it, or null","scores":{"flu":0-100,"voc":0-100,"gram":0-100}}`);
+    if(!sess||sess.ended)return;feedback(r);if(r.scores)sess.scores.push(r.scores);if(!(r.fix&&r.fix.corrected))happy()}catch(e){}
+}
+async function startLive(mode,L,p){
+  busy=true;$('#state').textContent='Conectando…';$('#av').dataset.s='thinking';
+  $('#plan').textContent=mode==='practice'?'Objetivo: '+sess.obj.t:(mode==='test'?'Test de nivel':'Control de nivel')+' · pregunta 1 de '+sess.stages.length;
+  let models;try{models=await liveModels()}catch(e){models=[]}
+  if(!models.length)return liveFallback('Tu clave no tiene modelos de voz en vivo disponibles.');
+  live={mi:0,models,srcs:[],nextT:0,uIn:'',mOut:'',muted:false,got:false,mode};
+  try{
+    live.out=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});live.an=live.out.createAnalyser();live.an.fftSize=512;live.buf=new Float32Array(512);live.an.connect(live.out.destination);
+    live.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+    try{live.inp=new AudioContext({sampleRate:16000})}catch(e){live.inp=new AudioContext()}
+    const rate=live.inp.sampleRate;const url=URL.createObjectURL(new Blob([WORKLET.replace('${N}',String(Math.round(rate/10)))],{type:'text/javascript'}));
+    await live.inp.audioWorklet.addModule(url);
+    const srcN=live.inp.createMediaStreamSource(live.stream);live.node=new AudioWorkletNode(live.inp,'pcm-cap');srcN.connect(live.node);
+    live.node.port.onmessage=e=>{const L2=live;if(!L2||!L2.ws||L2.ws.readyState!==1||L2.muted)return;
+      if(S.halfDuplex!==false&&(liveTalking()||(L2.out.currentTime<L2.nextT+.25)))return; // don't send the tutor's own voice back on speakerphone
+      L2.ws.send(JSON.stringify({realtimeInput:{audio:{data:toPCM16b64(e.data,rate),mimeType:'audio/pcm;rate=16000'}}}))};
+  }catch(e){liveStop();return liveFallback('No pude usar el micrófono: permite el micrófono para Falando en Chrome.')}
+  liveConnect();
+  liveLoop();
+}
+function liveConnect(){
+  const L=live;if(!L)return;const model=L.models[L.mi];
+  const ws=new WebSocket(WSURL+encodeURIComponent(S.key));L.ws=ws;L.got=false;
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICES[avKey(S.cur)]||'Leda'}}}},systemInstruction:{parts:[{text:liveSys(L.mode,prof(S.cur))}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
+  ws.onmessage=async ev=>{
+    let m;try{m=JSON.parse(typeof ev.data==='string'?ev.data:await ev.data.text())}catch(e){return}
+    if(!live||live.ws!==ws)return;
+    if(m.setupComplete){busy=false;live.model=model;S.liveModel=model;save();$('#state').textContent='';
+      ws.send(JSON.stringify({realtimeInput:{text:`(The call just connected. Greet ${S.name||'the learner'} by name and start right away${prof(S.cur).sessions.length?', briefly recalling the last session or the homework':''}.)`}}));return}
+    const sc=m.serverContent;
+    if(sc){
+      if(sc.inputTranscription&&sc.inputTranscription.text){live.uIn+=sc.inputTranscription.text;$('#live').textContent=live.uIn.trim()}
+      if(sc.modelTurn&&sc.modelTurn.parts){if(live.uIn.trim())liveFlushUser();for(const pt of sc.modelTurn.parts){const d=pt.inlineData||pt.inline_data;if(d&&d.data){live.got=true;if(!live.drop)livePlay(d.data)}}}
+      if(sc.outputTranscription&&sc.outputTranscription.text){live.mOut+=sc.outputTranscription.text;$('#sub').hidden=false;$('#subT').textContent=live.mOut.trim()}
+      if(sc.interrupted){liveHush();live.drop=false;liveFlushTutor()}
+      if(sc.turnComplete){live.drop=false;if(live.uIn.trim())liveFlushUser();liveFlushTutor();
+        if(sess.mode!=='practice'&&sess.turns>=sess.stages.length&&!sess.ending){sess.ending=true;setTimeout(()=>{if(sess&&!sess.ended)endLive(true)},Math.max(1200,(live.nextT-live.out.currentTime)*1000+800))}}
+    }
+    if(m.goAway){toast('La llamada llegó a su tiempo máximo.');setTimeout(()=>{if(sess&&!sess.ended)endLive(true)},2000)}
+  };
+  ws.onclose=e=>{
+    if(!live||live.ws!==ws||!sess||sess.ended)return;
+    if(!live.got&&live.mi<live.models.length-1){live.mi++;return liveConnect()} // quota or model problem: try the next live model
+    if(!live.got){S.liveModels=[];save();const why=e.reason||('código '+e.code);liveStop();return liveFallback('La voz en vivo no está disponible con tu clave ('+why+').')}
+    toast('Se cortó la conexión. Reconectando…');live.mi=live.models.indexOf(live.model);liveConnect();
+  };
+}
+function liveStop(){
+  if(!live)return;const L=live;live=null;cancelAnimationFrame(L.raf);
+  try{L.ws&&L.ws.close()}catch(e){}try{L.stream&&L.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{L.inp&&L.inp.close()}catch(e){}try{L.out&&L.out.close()}catch(e){}
+  $('#mic').classList.remove('off');$('#av').dataset.s='idle';$('#state').textContent='';
+}
+function endLive(report){if(live){if(live.uIn.trim())liveFlushUser();liveFlushTutor()}liveStop();if(report)finish();}
+function liveFallback(msg){busy=false;classicOnce=true;toast(msg+' Uso el modo clásico.');const m=sess.mode;startSession(m).finally(()=>{classicOnce=false});sysLine(msg+' Esta llamada usa el modo clásico.')}
 
 /* ---------- pronunciation ---------- */
 let pCur=null,pBlob=null,pRecr=null,pStream=null,pTimer=null,pBusy=false;
@@ -867,6 +983,13 @@ async function enableCalls(){
 function showSub(){$('#cOut').hidden=!S.pushSub;$('#cSub').value=S.pushSub||''}
 $('#cOn').onclick=enableCalls;
 $('#cCopy').onclick=()=>{navigator.clipboard.writeText($('#cSub').value).then(()=>toast('Código copiado.'),()=>{$('#cSub').select();toast('Selecciónalo y cópialo.')})};
+/* ---------- install to home screen ---------- */
+let instEvt=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;showInst()});
+addEventListener('appinstalled',()=>{instEvt=null;$('#hInst').hidden=true;toast('¡Listo! Falando quedó en tu pantalla de inicio.')});
+function showInst(){$('#hInst').hidden=inClaude||standalone();$('#hInstB').textContent=instEvt?'Instalar ahora':'Cómo instalar';}
+$('#hInstB').onclick=async()=>{if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;showInst()}else $('#hInstT').textContent='En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal» o «Instalar aplicación». Luego abre Falando desde su ícono.'};
+showInst();
 /* ---------- start ---------- */
 addEventListener('hashchange',()=>{if(location.hash==='#llamar'&&S.ready&&(!sess||sess.ended))ring()});
 if(S.ready){renderHome();if(location.hash==='#llamar')ring();else show('home')}else{renderSetup();show('setup')}
