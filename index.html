@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Falando</title>
+<meta name="claude:search" content="Falando es una app de práctica oral de idiomas con un tutor de IA proactivo que inicia la conversación, recuerda el progreso del alumno y lo guía de nivel. Se habla por micrófono o se escribe; el tutor responde en voz, corrige en español y al final de cada sesión actualiza la ficha del alumno con notas, errores frecuentes, vocabulario y tarea. Es una app web instalable para Android.">
+<meta name="theme-color" content="#3b2fd6">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f1,#12111a);--card:light-dark(#ffffff,#1d1b29);--soft:light-dark(#eceaff,#272442);--ink:light-dark(#16141f,#f1eff8);--mute:light-dark(#625e74,#aaa6c0);--line:light-dark(#e3e0ee,#312e48);--brand:#3b2fd6;--brandt:light-dark(#3b2fd6,#a39cff);--acc:#ff6b4a;--ok:light-dark(#0d7a4b,#5fd39a);--bad:light-dark(#c4321a,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,sans-serif;line-height:1.08;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 18px;background:var(--soft);font-weight:600}
+button.pri{background:var(--brand);color:#fff}button.acc{background:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px 12px;width:100%}
+.mute{color:var(--mute)}.small{font-size:14px}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.orb{--s:120px;width:var(--s);height:var(--s);border-radius:50%;background:var(--brand);position:relative;display:grid;place-items:center;flex:none;box-shadow:0 0 0 0 transparent;transition:box-shadow .3s}
+.orb::before,.orb::after{content:"";position:absolute;top:36%;width:11%;height:13%;background:#fff;border-radius:50%}
+.orb::before{left:30%}.orb::after{right:30%}
+.orb i{position:absolute;bottom:26%;left:50%;width:30%;height:6%;margin-left:-15%;background:var(--acc);border-radius:9px;transition:height .15s}
+.orb[data-s=speaking] i{animation:talk .28s infinite alternate}
+.orb[data-s=listening]{box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 35%,transparent)}
+.orb[data-s=thinking]::before,.orb[data-s=thinking]::after{height:4%;top:40%}
+@keyframes talk{from{height:5%}to{height:17%;bottom:22%}}
+/* illustrated tutor */
+.av{--s:200px;width:var(--s);height:var(--s);border-radius:50%;padding:0;background:light-dark(#e9e6ff,#2a2650);overflow:hidden;flex:none;display:block;transition:box-shadow .3s;border:0}
+.av svg{width:100%;height:100%;display:block}
+.av{position:relative}
+.av img{position:absolute;inset:0;width:100%;height:100%;display:none}
+.av[data-kind=photo] img.ph{display:block;object-fit:cover}
+.av[data-kind=photo]{box-shadow:0 0 0 3px #ffffffaa}
+.av[data-kind=photo][data-s=speaking]{animation:talkring .55s ease-in-out infinite alternate}
+.av[data-kind=photo][data-s=speaking] img.ph{animation:breathe .55s ease-in-out infinite alternate}
+@keyframes talkring{from{box-shadow:0 0 0 3px #ffffffaa}to{box-shadow:0 0 0 12px color-mix(in srgb,var(--acc) 55%,transparent)}}
+@keyframes breathe{to{transform:scale(1.035)}}
+.av[data-kind=photo][data-s=thinking] img.ph{animation:none;filter:saturate(.6)}
+.av[data-kind=photo][data-mood=happy]{box-shadow:0 0 0 6px #22b35e}
+.av[data-m=rest] .m-rest,.av[data-m=a] .m-a,.av[data-m=o] .m-o,.av[data-m=smile] .m-smile{display:block}
+.av[data-s=thinking] img{animation:think 1.4s ease-in-out infinite}
+@keyframes think{50%{transform:rotate(-3deg) translateY(-2px)}}
+.av .lid{transform-box:fill-box;transform-origin:center top;transform:scaleY(0);animation:blink 4.6s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}
+.av .pu{transition:transform .3s}
+.av[data-s=thinking] .pu{transform:translate(3px,-4px)}
+.av[data-s=listening]{box-shadow:0 0 0 8px color-mix(in srgb,var(--acc) 45%,transparent),0 0 0 18px color-mix(in srgb,var(--acc) 18%,transparent)}
+.av .br{transition:transform .3s}
+.av[data-mood=happy] .br,.av[data-s=listening] .br{transform:translateY(-3px)}
+</style>
+
+<!-- SETUP -->
+<style>
+#setup h1{font-size:clamp(34px,7vw,48px);margin:8px 0 6px}
+.f{display:grid;gap:6px;margin:16px 0;font-weight:600;font-size:15px}
+.f small{font-weight:400;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:var(--card);border:1px solid var(--line);font-weight:500}
+.chips button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.keybox{background:var(--soft);border-radius:18px;padding:14px 16px}
+.ok{color:var(--ok)}.err{color:var(--bad)}
+</style>
+<section id="setup" hidden>
+  <div class="wrap">
+    <div class="orb" style="--s:72px"><i></i></div>
+    <h1>Configura Falando</h1>
+    <p class="mute">Tu tutor usa estos datos para preparar cada conversación.</p>
+    <label class="f">¿Cómo te llamo?<input id="sName" autocomplete="given-name" placeholder="Tu nombre"></label>
+    <div class="f">Idiomas que quieres practicar<div class="chips" id="sLangs"></div></div>
+    <div class="row2">
+      <label class="f">Nivel de partida<select id="sLevel"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select><small>B2 = medio alto</small></label>
+      <label class="f">Velocidad de voz<select id="sRate"><option value="0.8">Lenta</option><option value="0.95" selected>Clara</option><option value="1.05">Nativa</option></select></label>
+    </div>
+    <label class="f">Tu meta<textarea id="sGoal" rows="2"></textarea><small>El tutor elige temas y escenarios según esto.</small></label>
+    <label class="f">Temas que te interesan<input id="sInt" placeholder="Ej.: proyectos inmobiliarios, ventas, viajes"></label>
+    <div class="row2">
+      <label class="f">Llamada 1<input type="time" id="sC1"></label>
+      <label class="f">Llamada 2<input type="time" id="sC2"></label>
+    </div>
+    <label class="f" style="display:flex;align-items:center;gap:10px;font-weight:500"><input type="checkbox" id="sHands" style="width:24px;min-height:24px"> Manos libres: el micrófono se abre solo cuando el tutor termina de hablar</label>
+    <label class="f">Estilo de los tutores<select id="sAv"><option value="foto">Fotos reales</option><option value="dibujo">Ilustraciones animadas</option></select><small>Fotos de Unsplash (licencia libre). Las ilustraciones mueven la boca al hablar.</small></label>
+    <label class="f">Repetir cada corrección<select id="sReps"><option value="0">No repetir</option><option value="2">2 veces</option><option value="3">3 veces</option></select><small>Después de corregirte, el tutor te pide repetir la frase correcta antes de seguir.</small></label>
+    <div class="keybox" id="keyBox">
+      <label class="f" style="margin-top:0">Clave de Gemini<input id="sKey" type="password" autocomplete="off" placeholder="Pega aquí tu clave de Google AI Studio"><small>Se guarda solo en este teléfono. Se crea gratis en aistudio.google.com → Get API key.</small></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="sTest">Conectar y elegir modelo</button><span id="sKeyMsg" class="small"></span></div>
+      <label class="f" id="sModelWrap" hidden>Modelo<select id="sModel"></select></label>
+    </div>
+    <div class="keybox" id="callBox" style="margin-top:16px">
+      <div class="f" style="margin-top:0">Llamadas automáticas<small>Para que tu tutora te llame a las horas de arriba aunque la app esté cerrada. Funciona con la app instalada desde GitHub (ver la guía).</small></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="cOn">Activar llamadas en este teléfono</button><span id="cMsg" class="small"></span></div>
+      <div id="cOut" hidden><p class="small" style="margin:10px 0 6px">Copia este código y pégalo en GitHub como el secreto <strong>PUSH_SUBSCRIPTION</strong>:</p><textarea id="cSub" rows="4" readonly></textarea><button id="cCopy" style="margin-top:8px">Copiar código</button></div>
+    </div>
+    <p class="small mute" id="claudeNote" hidden>Vista de prueba dentro de Claude: aquí el tutor funciona con Claude. En tu Android usará tu clave de Gemini.</p>
+    <div style="display:flex;gap:10px;margin:20px 0 8px"><button class="pri" id="sSave" style="flex:1">Guardar y empezar</button></div>
+    <details style="margin:16px 0 40px"><summary class="small" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Respaldo de tu progreso</summary>
+      <p class="small mute">Tu progreso vive en este teléfono. Copia el respaldo y guárdalo; pégalo aquí para restaurarlo.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bkCopy">Copiar respaldo</button><button id="bkLoad">Restaurar desde texto</button></div>
+      <textarea id="bkText" rows="3" style="margin-top:8px" placeholder="Pega aquí un respaldo para restaurarlo"></textarea>
+    </details>
+  </div>
+</section>
+
+<!-- HOME -->
+<style>
+.hero{background:var(--brand);color:#fff}
+.hero .wrap{display:flex;gap:18px;align-items:center;padding-top:22px;padding-bottom:22px}
+.hero h1{font-size:clamp(30px,6vw,42px)}
+.hero p{margin:6px 0 0;opacity:.9}
+.hero .av{--s:104px;background:#ffffff26}
+.hbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.lchips button{min-height:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
+.card h3{font-size:18px;margin-bottom:10px}
+.lvl{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.lvl b{font-family:"Plus Jakarta Sans",sans-serif;font-size:52px;line-height:1;color:var(--brandt)}
+.sk{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.sk span:nth-child(2){height:10px;border-radius:9px;background:var(--soft);overflow:hidden}
+.sk i{display:block;height:100%;background:var(--brand);border-radius:9px}
+.sk span:nth-child(2) i{min-width:0}
+.go{width:100%;min-height:64px;font-size:19px;margin:4px 0 16px}
+.up{background:var(--acc);color:#fff;border:0}
+.up button{background:#fff;color:var(--acc);margin-top:8px}
+.list{margin:0;padding-left:20px}.list li{margin:4px 0}
+.route{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.route li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center;font-size:15px}
+.route i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:block}
+.route .p1 i{background:linear-gradient(90deg,var(--brand) 50%,transparent 50%);border-color:var(--brand)}
+.route .p2 i{background:var(--brand);border-color:var(--brand)}
+.route .nx{font-weight:600;color:var(--brandt)}
+.trend{margin-top:12px}#hTrB{display:flex;align-items:flex-end;gap:4px;height:56px;margin-top:6px}
+#hTrB i{flex:1;max-width:28px;background:var(--brand);border-radius:5px 5px 0 0;min-height:3px}
+</style>
+<section id="home" hidden>
+  <div class="hero"><div class="wrap">
+    <div class="av" id="hAv" data-s="idle" data-m="smile"></div>
+    <div><h1 id="hHi">Hola</h1><p id="hSub"></p></div>
+  </div></div>
+  <div class="wrap">
+    <div class="hbar"><div class="chips lchips" id="hLangs"></div><button id="hSet" aria-label="Configuración">Ajustes</button></div>
+    <div class="card up" id="hUp" hidden></div>
+    <button class="acc go" id="hGo">Llamar ahora</button>
+    <div class="row2" style="margin:-6px 0 16px"><button id="hPron">Practicar pronunciación</button><button id="hChat">Llamada de prueba</button></div>
+    <div class="card">
+      <div class="lvl"><b id="hLvl">B2</b><span class="mute" id="hLvlTxt"></span></div>
+      <div id="hSk"></div>
+      <div class="trend" id="hTr" hidden><span class="small mute">Evolución (promedio por sesión)</span><div id="hTrB"></div></div>
+      <div class="sk" id="hPr"><span>Pronunciación</span><span><i id="hPrI"></i></span><strong id="hPrV">—</strong></div>
+    </div>
+    <div class="card"><h3>Tu ruta en <span id="hRL"></span> → <span id="hRN"></span></h3><p class="small mute" style="margin:-4px 0 10px" id="hRS"></p><ul class="route" id="hObj"></ul><button id="hTestB" style="margin-top:10px">Hacer el test de nivel</button></div>
+    <div class="card" id="hLast" hidden><h3>Tu última sesión</h3><p id="hSum" style="margin:0 0 10px"></p><p style="margin:0"><strong>Tarea:</strong> <span id="hHw"></span></p><p style="margin:6px 0 0"><strong>Próximo foco:</strong> <span id="hFoc"></span></p></div>
+    <div class="card" id="hErrC" hidden><h3>Errores que estás corrigiendo</h3><ul class="list" id="hErr"></ul></div>
+    <div class="card" id="hVocC" hidden><h3>Vocabulario nuevo · <span id="hVocN"></span></h3><ul class="list" id="hVoc"></ul></div>
+    <div class="card"><h3>Llamadas diarias</h3><p style="margin:0" id="hCalls"></p><p class="small mute" style="margin:6px 0 0">Tu teléfono sonará a estas horas una vez que actives las llamadas en Ajustes.</p></div>
+    <p class="small mute" id="hEngine" style="text-align:center;margin:20px 0 40px"></p>
+  </div>
+</section>
+
+<!-- SESSION: call screen -->
+<style>
+#session{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+#session[hidden]{display:none!important}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:var(--brand);color:#fff}
+.top .t{font-weight:700;flex:1;font-family:"Plus Jakarta Sans",sans-serif;font-size:18px}
+.top .t small{display:block;opacity:.85;font-weight:400;font-family:Inter,sans-serif;font-size:13px}
+.tm{font-variant-numeric:tabular-nums;font-weight:600;opacity:.9}
+.hang{background:#e5383b;color:#fff}
+.stage{background:var(--brand);color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 14px 16px;transition:padding .3s}
+.stage .av{--s:min(46vw,210px);background:#ffffff26;cursor:pointer}
+#state{font-size:14px;font-weight:600;min-height:1.4em;opacity:.95}
+#plan{font-size:13px;opacity:.8;text-align:center;max-width:46ch}
+.sub{max-width:720px;width:calc(100% - 28px);margin:-12px auto 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 16px;box-shadow:0 6px 20px #0000001a;position:relative}
+.sub p{margin:0;font-size:18px;line-height:1.4}
+.sub .es{display:none;margin-top:6px;font-size:14px;color:var(--mute)}
+.sub .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.sub .acts button,.b .acts button{min-height:34px;padding:0 12px;font-size:13px}
+.log{flex:1;overflow-y:auto;padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;max-width:720px;width:100%;margin:0 auto}
+.b{max-width:88%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;font-size:15px}
+.b.t{background:var(--soft);align-self:flex-start;border-bottom-left-radius:6px}
+.b.u{background:var(--brand);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.b .es{display:none;margin-top:6px;font-size:14px;color:var(--mute)}
+.b .acts{display:flex;gap:6px;margin-top:8px}
+.fix{align-self:flex-end;max-width:88%;border:1px solid var(--line);border-radius:16px;padding:10px 14px;font-size:14px;background:var(--card)}
+.fix strong{color:var(--ok)}.fix ul{margin:4px 0 0;padding-left:18px}
+.dock{border-top:1px solid var(--line);background:var(--card);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.live{max-width:720px;margin:0 auto 8px;min-height:1.5em;text-align:center;color:var(--mute);font-size:15px}
+.kb{max-width:720px;margin:0 auto 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.ctl{max-width:720px;margin:0 auto;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.ctl > button:first-child{justify-self:start}.ctl > button:last-child{justify-self:end}
+.mic{width:72px;height:72px;border-radius:50%;padding:0;background:var(--acc);color:#fff;display:grid;place-items:center}
+.mic svg{width:30px;height:30px}.mic.live{background:#e5383b}
+.mic.off{background:var(--soft);color:var(--ink)}
+#msg{resize:none;min-height:52px;max-height:130px}
+.hints{max-width:720px;margin:0 auto 8px;display:flex;gap:8px;overflow-x:auto}
+.hints button{flex:none;border-radius:14px;height:auto;padding:8px 12px;text-align:start;font-weight:500;max-width:80vw;white-space:normal}
+.hints small{display:block;color:var(--mute)}
+.sys{align-self:center;font-size:14px;color:var(--mute);text-align:center}
+.report{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;align-self:stretch}
+.report h3{margin-bottom:8px}
+#session.kbopen .stage{padding-bottom:8px}#session.kbopen .stage .av{--s:96px}#session.kbopen #plan{display:none}
+@media(max-height:640px){.stage .av{--s:120px}}
+</style>
+<section id="session" hidden>
+  <div class="top">
+    <div class="t"><span id="xTutor">Tutor</span><small id="xMeta"></small></div>
+    <span class="tm" id="xTime">00:00</span>
+    <button id="xEnd" class="hang">Colgar</button>
+  </div>
+  <div class="stage">
+    <button class="av" id="av" aria-label="Interrumpir y hablar" data-s="idle" data-m="rest"></button>
+    <div id="state"></div><div id="plan"></div>
+  </div>
+  <div class="sub" id="sub" hidden>
+    <p id="subT"></p><p class="es" id="subE"></p>
+    <div class="acts"><button id="subRep">▶ Repetir</button><button id="subTr">Traducir</button></div>
+  </div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="dock">
+    <div class="hints" id="hints" hidden></div>
+    <p class="live" id="live"></p>
+    <div class="kb" id="kb" hidden><textarea id="msg" rows="2" placeholder="Escribe tu respuesta…"></textarea><button class="pri" id="send">Enviar</button></div>
+    <div class="ctl">
+      <button id="kbBtn">Teclado</button>
+      <button class="mic" id="mic" aria-label="Hablar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button id="stuck">Me bloqueé</button>
+    </div>
+  </div>
+</section>
+
+<!-- INCOMING CALL -->
+<style>
+#ring{min-height:100%;background:var(--brand);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:56px 20px calc(40px + env(safe-area-inset-bottom));text-align:center}
+#ring[hidden]{display:none!important}
+#ring h2{font-size:clamp(30px,8vw,40px);margin-top:18px}
+#ring p{opacity:.85;margin:6px 0 0}
+#ring .av{--s:min(56vw,240px);background:#ffffff26;animation:ringpulse 1.6s infinite}
+@keyframes ringpulse{50%{box-shadow:0 0 0 18px #ffffff22}}
+.rbtns{display:flex;gap:56px}
+.rbtns div{display:grid;gap:8px;justify-items:center;font-size:14px}
+.rbtns button{width:76px;height:76px;border-radius:50%;padding:0;display:grid;place-items:center}
+.rbtns svg{width:32px;height:32px}
+#rNo{background:#e5383b;color:#fff}#rYes{background:#22b35e;color:#fff}
+#rNo svg{transform:rotate(135deg)}
+</style>
+<section id="ring" hidden>
+  <div><div class="av" id="rAv" data-s="idle" data-m="smile"></div><h2 id="rName">Tutor</h2><p id="rSub">te está llamando…</p></div>
+  <div class="rbtns">
+    <div><button id="rNo" aria-label="Rechazar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>Ahora no</div>
+    <div><button id="rYes" aria-label="Contestar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>Contestar</div>
+  </div>
+</section>
+
+<!-- PRONUNCIATION -->
+<style>
+#pron{min-height:100%}
+#pron .top{position:sticky;top:0;z-index:2}
+.ptarget{background:var(--brand);color:#fff;padding:22px 18px 24px}
+.ptarget .in{max-width:720px;margin:0 auto}
+.ptarget .say{font-family:"Plus Jakarta Sans",sans-serif;font-size:clamp(24px,6.4vw,34px);line-height:1.2;margin:8px 0 6px}
+.ptarget .es{opacity:.8;margin:0}
+.ptarget .foc{display:inline-block;margin-top:10px;background:#ffffff26;border-radius:999px;padding:4px 12px;font-size:14px}
+.prow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.prow button{background:#ffffff26;color:#fff}.prow button.acc{background:var(--acc)}.prow button.rec{background:#e5383b}
+#pLive{opacity:.85;min-height:1.4em;margin:12px 0 0}
+.pscore{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pscore b{font-family:"Plus Jakarta Sans",sans-serif;font-size:56px;line-height:1;color:var(--brandt)}
+.pwords{font-size:21px;line-height:1.8;margin:12px 0}
+.w-ok{color:var(--ok)}.w-bad{color:var(--bad);text-decoration:underline wavy;text-underline-offset:5px;cursor:help}
+.snd{border-top:1px solid var(--line);padding:10px 0}
+.snd strong{color:var(--brandt)}
+</style>
+<section id="pron" hidden>
+  <div class="top"><div class="t">Pronunciación<small id="pMeta"></small></div><button id="pBack" style="background:#ffffff26;color:#fff">Volver</button></div>
+  <div class="ptarget"><div class="in">
+    <span class="small" style="opacity:.8">Di esta frase en voz alta</span>
+    <p class="say" id="pSay">…</p><p class="es" id="pEs"></p><span class="foc" id="pFoc" hidden></span>
+    <div class="prow"><button id="pListen">▶ Escuchar</button><button id="pSlow">▶ Lento</button><button class="acc" id="pRec">● Grabar</button><button id="pNext">Otra frase</button></div>
+    <p class="small" id="pLive"></p>
+  </div></div>
+  <div class="wrap">
+    <div class="card" id="pRes" hidden>
+      <div class="pscore"><b id="pScore"></b><span id="pVerdict" class="mute"></span></div>
+      <div class="pwords" id="pWords"></div>
+      <div id="pSounds"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="pMine" hidden>▶ Mi grabación</button><button id="pAgain">Intentar de nuevo</button></div>
+    </div>
+    <p class="small mute" id="pHow"></p>
+  </div>
+</section>
+
+<style>
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:14px;max-width:90vw;z-index:9}
+</style>
+<div id="toast" hidden role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const inClaude=!!(window.claude&&window.claude.use);
+
+const LANGS=[['pt-BR','Portugués (Brasil)','Brazilian Portuguese','Luana'],['en-US','Inglés (EE.UU.)','American English','Jordan'],['pt-PT','Portugués (Portugal)','European Portuguese','Inês'],['en-GB','Inglés (Reino Unido)','British English','Olivia'],['fr-FR','Francés','French','Camille'],['it-IT','Italiano','Italian','Giulia'],['de-DE','Alemán','German','Lena'],['es-ES','Español','Spanish','Lucía'],['ja-JP','Japonés','Japanese','Haruka'],['zh-CN','Chino mandarín','Mandarin Chinese','Mei'],['ko-KR','Coreano','Korean','Jiwoo'],['ru-RU','Ruso','Russian','Anya'],['nl-NL','Neerlandés','Dutch','Sanne'],['sv-SE','Sueco','Swedish','Elsa'],['pl-PL','Polaco','Polish','Zofia'],['tr-TR','Turco','Turkish','Elif'],['ar-SA','Árabe','Arabic','Layla'],['he-IL','Hebreo','Hebrew','Noa'],['hi-IN','Hindi','Hindi','Priya']];
+const LG=c=>{const l=LANGS.find(x=>x[0]===c)||LANGS[0];return{c:l[0],n:l[1],e:l[2],t:l[3]}};
+const SKN={flu:'Fluidez',voc:'Vocabulario',gram:'Gramática'};
+const OBJ={
+ A1:['Saludar y presentarte','Decir de dónde eres y a qué te dedicas','Pedir y dar datos básicos (teléfono, correo)','Hablar de tu familia','Pedir algo en un café o una tienda','Decir la hora y las fechas'],
+ A2:['Describir tu rutina diaria y de trabajo','Contar lo que hiciste el fin de semana','Pedir y dar indicaciones en la ciudad','Hacer una reserva por teléfono','Describir tu casa o tu oficina','Expresar gustos y preferencias'],
+ B1:['Contar una experiencia pasada con detalle','Explicar un problema y pedir una solución','Dar tu opinión y justificarla','Describir tus planes y metas','Atender la consulta simple de un cliente','Mantener una charla social sin pausas largas'],
+ B2:['Presentar un proyecto con estructura clara','Negociar precio y condiciones','Responder las objeciones de un cliente','Hablar de hipótesis (qué harías si…)','Comparar opciones con ventajas y desventajas','Resumir una reunión y acordar próximos pasos'],
+ C1:['Persuadir con argumentos matizados','Manejar imprevistos en una reunión','Usar expresiones idiomáticas de negocios','Cambiar entre registro formal e informal','Debatir de forma espontánea y fluida','Explicar temas complejos de tu rubro con precisión'],
+ C2:['Hablar con naturalidad de cualquier tema','Entender y usar ironía y humor','Moderar una reunión difícil','Improvisar una presentación','Matizar con precisión casi nativa','Autocorregirte sin perder el hilo']};
+const objId=(lv,i)=>lv+'-'+(i+1);
+const objList=lv=>(OBJ[lv]||[]).map((t,i)=>({id:objId(lv,i),t}));
+function nextObj(p){const l=objList(p.level);return l.filter(o=>(p.obj[o.id]||0)<2).sort((a,b)=>(p.obj[a.id]||0)-(p.obj[b.id]||0))[0]||l[0]}
+const mastered=p=>objList(p.level).filter(o=>(p.obj[o.id]||0)>=2).length;
+const avgSk=p=>(p.skills.flu+p.skills.voc+p.skills.gram)/3;
+const nextLv=lv=>LV[Math.min(LV.indexOf(lv)+1,5)];
+
+/* ---------- state ---------- */
+const KEY='falando-v1';
+const DEF={ready:false,name:'',langs:['pt-BR','en-US'],cur:'pt-BR',level0:'B2',goal:'Nivel profesional medio alto: reuniones, presentaciones, negociación, llamadas con clientes y correos de trabajo.',interests:'',key:'',model:'',models:[],calls:['11:00','16:00'],hands:true,reps:2,rate:0.95,profiles:{}};
+let S=DEF;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...DEF,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function prof(c){if(S.profiles[c]&&!('pron' in S.profiles[c].skills)){S.profiles[c].skills.pron=null;S.profiles[c].pronWeak=[]}if(!S.profiles[c])S.profiles[c]={level:S.level0,skills:{flu:55,voc:55,gram:55},errors:[],vocab:[],sessions:[],homework:'',focus:'',interests:[]};const p=S.profiles[c];if(!p.obj)p.obj={};if(!('pron' in p.skills))p.skills.pron=null;if(!p.pronWeak)p.pronWeak=[];if(!('assessed' in p))p.assessed=null;if(!p.tests)p.tests=[];return p}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,4500)}
+function show(id){['setup','home','session','ring','pron'].forEach(x=>$('#'+x).hidden=x!==id);window.scrollTo(0,0)}
+function setMsg(v){$('#msg').value=v;$('#live').textContent=v}
+
+/* ---------- engine: Gemini on the phone, Claude in the preview ---------- */
+let sample=null,dict=null,tts=null;
+if(inClaude){
+  claude.use('sample').then(s=>{sample=s});
+  claude.use('tts').then(t=>{tts=t});
+  claude.use('dictation').then(d=>{dict=d;if(!d)return;
+    d.onPartial(({text})=>{setMsg((base+' '+text).trim())});
+    d.onFinal(({text})=>{base=(base+' '+text).trim();setMsg(base)});
+    d.onState(({state})=>{listening=state==='listening';micUI();if(!listening&&pFallback){pFallback=false;pRecUI(false);const t=$('#msg').value.trim();setMsg('');if(t)evalText(t);return}if(!listening&&$('#msg').value.trim())send()});
+  });
+}
+const G='https://generativelanguage.googleapis.com/v1beta/';
+function parseJSON(t){try{return JSON.parse(t)}catch(e){const m=String(t).match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw{code:'parse'}}}
+async function ask(system,prompt){
+  if(inClaude){if(!sample)throw{code:'no_engine'};return await sample.json(system+'\n\n'+prompt,{cache:false})}
+  if(!S.key)throw{code:'no_key'};
+  const model=S.model||'gemini-3.5-flash';
+  const r=await fetch(G+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},
+    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.8}})});
+  if(r.status===429)throw{code:'rate_limited'};
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'http',status:r.status,message:m}}
+  const j=await r.json();const txt=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
+  if(!txt)throw{code:'empty'};
+  return parseJSON(txt);
+}
+function errMsg(e){
+  if(!e)return'Algo falló. Intenta de nuevo.';
+  if(e.code==='rate_limited')return'Llegaste al límite gratuito por minuto de Gemini. Espera un minuto y sigue.';
+  if(e.code==='no_key')return'Falta tu clave de Gemini: ve a Ajustes.';
+  if(e.code==='no_engine')return'El tutor aún no está listo en esta vista. Espera unos segundos.';
+  if(e.code==='not_granted')return'No diste permiso para usar la IA en esta página.';
+  if(e.code==='http')return'Gemini respondió con un error ('+e.status+'). '+(e.message||'')+' Revisa la clave o cambia de modelo en Ajustes.';
+  if(e instanceof TypeError)return'Sin conexión a internet.';
+  return'No pude obtener respuesta. Intenta de nuevo.';
+}
+async function listModels(key){
+  const r=await fetch(G+'models?pageSize=200',{headers:{'x-goog-api-key':key}});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'http',status:r.status,message:m}}
+  const j=await r.json();
+  const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))
+    .filter(n=>/^gemini/.test(n)&&!/image|tts|live|audio|embed|transcribe|translate|robotics|omni/.test(n));
+  const v=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1]);
+  const rank=n=>(/-flash$/.test(n)?3e3:/-flash-lite$/.test(n)?2e3:/flash/.test(n)?1e3:0)+v(n)*10-(/preview|exp/.test(n)?5:0);
+  return ok.sort((a,b)=>rank(b)-rank(a));
+}
+
+/* ---------- voice ---------- */
+let voices=[];
+function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){}}
+try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
+function pickVoice(c){const n=v=>v.lang.replace('_','-');const exact=voices.filter(v=>n(v)===c);const near=voices.filter(v=>n(v).slice(0,2)===c.slice(0,2));const pool=exact.length?exact:near;return pool.find(v=>/google|natural|neural/i.test(v.name))||pool[0]||null}
+let speaking=false;
+function speak(text){return new Promise(res=>{
+  const c=S.cur;speaking=true;setAv('speaking','Hablando…');
+  const done=()=>{speaking=false;setAv('idle','');res()};
+  if(inClaude&&tts){tts.speak(text,{language:c.startsWith('en')?'en':c,rate:S.rate}).then(done,done);return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=c;u.rate=S.rate;const v=pickVoice(c);if(v)u.voice=v;u.onend=done;u.onerror=done;speechSynthesis.speak(u)}catch(e){done()}
+})}
+function stopSpeak(){try{if(inClaude&&tts)tts.stop();else speechSynthesis.cancel()}catch(e){}speaking=false}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,base='',silent=0,kbOpen=false;
+const handsOn=()=>S.hands&&!inClaude&&!!SR&&!kbOpen&&sess&&!sess.ended&&!busy;
+function micUI(){$('#mic').classList.toggle('live',listening);if(!listening&&!$('#msg').value.trim())$('#live').textContent='';$('#mic').setAttribute('aria-label',listening?'Detener':'Hablar');if(listening)setAv('listening','Te escucho…');else if(!speaking&&!busy)setAv('idle','')}
+function micStart(){
+  if(busy||listening)return;stopSpeak();clearNudge();base=$('#msg').value.trim();
+  if(inClaude){if(!dict){toast('El micrófono no está disponible en esta vista. Escribe tu respuesta.');return}
+    dict.start().catch(e=>{listening=false;micUI();if(e&&e.code==='not_granted')toast('Sin permiso de micrófono: puedes escribir.')});return}
+  if(!SR){toast('Este navegador no reconoce voz. Usa Chrome en Android o escribe.');return}
+  rec=new SR();rec.lang=S.cur;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;setMsg((base+' '+t).trim())};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Permite el micrófono para Falando en Chrome.');};
+  rec.onend=()=>{listening=false;micUI();if(pFallback){pFallback=false;pRecUI(false);const t=$('#msg').value.trim();setMsg('');if(t)evalText(t);else $('#pLive').textContent='No te escuché. Intenta de nuevo.';return}if($('#msg').value.trim()){silent=0;send()}else if(handsOn()&&++silent<3)setTimeout(micStart,250);else{silent=0;armNudge(4000)}};
+  try{rec.start();listening=true;micUI()}catch(e){listening=false;micUI()}
+}
+function micStop(){if(inClaude){dict&&dict.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(e){}}
+$('#mic').onclick=()=>listening?micStop():micStart();
+
+/* ---------- avatar ---------- */
+/* Avatars: DiceBear "Lorelei" style by Lisa Wischofsky, CC0 1.0 (free use, no attribution required) */
+const AVS=['pt-BR','en-US','pt-PT','en-GB'],AVPOOL=['pt-PT','en-US','en-GB','pt-BR'];
+const avKey=c=>AVS.includes(c)?c:AVPOOL[Math.max(0,LANGS.findIndex(l=>l[0]===c))%4];
+/* Photos: Unsplash License (free use, no attribution required). Loaded from Unsplash at runtime; drawings are the fallback. */
+const PHOTOS={'pt-BR':'photo-1662850886700-4ec19bd30d11','en-US':'photo-1566753323558-f4e0952af115','pt-PT':'photo-1580489944761-15a19d654956','en-GB':'photo-1654765437407-a078b98f6b1b'};
+const photoUrl=k=>'https://images.unsplash.com/'+PHOTOS[k]+'?w=480&h=480&fit=crop&crop=faces&q=78&fm=jpg';
+let photoFail=false;
+const usePhotos=()=>!inClaude&&!photoFail&&(S.avStyle||'foto')==='foto';
+function avatarHTML(c){const k=avKey(c);return usePhotos()?`<img class="ph" src="${photoUrl(k)}" alt="" referrerpolicy="no-referrer">`:['rest','smile','a','o'].map(m=>`<img class="m-${m}" src="avatars/${k}-${m}.svg" alt="">`).join('')}
+function paintAv(){['#av','#hAv','#rAv'].forEach(id=>{const e=$(id);if(e){e.innerHTML=avatarHTML(S.cur);e.dataset.kind=usePhotos()?'photo':'draw';const ph=e.querySelector('img.ph');if(ph)ph.onerror=()=>{photoFail=true;paintAv()};e.setAttribute('role','img');e.setAttribute('aria-label','Avatar de '+LG(S.cur).t)}})}
+let mouthT=null;
+function setAv(s,label){const a=$('#av');a.dataset.s=s;$('#state').textContent=label||'';
+  clearInterval(mouthT);
+  if(s==='speaking'){const seq=['a','o','rest','a','o','smile'];mouthT=setInterval(()=>{a.dataset.m=seq[Math.floor(Math.random()*seq.length)]},110)}
+  else a.dataset.m=a.dataset.mood==='happy'?'smile':'rest'}
+function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speaking')a.dataset.m='smile';clearTimeout(happy.t);happy.t=setTimeout(()=>{a.dataset.mood='';if(a.dataset.s!=='speaking')a.dataset.m='rest'},3500)}
+
+/* ---------- setup ---------- */
+function renderSetup(){
+  $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;
+  $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sKey').value=S.key;
+  $('#keyBox').hidden=inClaude;$('#claudeNote').hidden=!inClaude;
+  const box=$('#sLangs');box.innerHTML='';
+  LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
+  fillModels();showSub();
+}
+function fillModels(){const sel=$('#sModel');sel.innerHTML='';(S.models||[]).forEach(m=>{const o=el('option',null,m);o.value=m;sel.append(o)});if(S.model)sel.value=S.model;$('#sModelWrap').hidden=!(S.models||[]).length}
+$('#sTest').onclick=async()=>{
+  const k=$('#sKey').value.trim();if(!k){$('#sKeyMsg').textContent='Pega tu clave primero.';return}
+  $('#sKeyMsg').className='small';$('#sKeyMsg').textContent='Conectando…';
+  try{const ms=await listModels(k);if(!ms.length)throw{code:'none'};S.key=k;S.models=ms;S.model=ms[0];save();fillModels();$('#sKeyMsg').className='small ok';$('#sKeyMsg').textContent='Conectado. Elegí '+ms[0]+'.'}
+  catch(e){$('#sKeyMsg').className='small err';$('#sKeyMsg').textContent=e.code==='none'?'La clave funciona pero no hay modelos de texto disponibles.':errMsg(e)}
+};
+$('#sModel').onchange=e=>{S.model=e.target.value;save()};
+$('#sSave').onclick=()=>{
+  const langs=[...document.querySelectorAll('#sLangs button[aria-pressed=true]')].map(b=>b.dataset.c);
+  if(!langs.length){toast('Elige al menos un idioma.');return}
+  S.name=$('#sName').value.trim();S.langs=langs;if(!langs.includes(S.cur))S.cur=langs[0];
+  S.level0=$('#sLevel').value;S.rate=+$('#sRate').value;S.goal=$('#sGoal').value.trim()||DEF.goal;S.interests=$('#sInt').value.trim();
+  S.calls=[$('#sC1').value,$('#sC2').value].filter(Boolean);S.hands=$('#sHands').checked;S.reps=+$('#sReps').value;S.avStyle=$('#sAv').value;
+  const k=$('#sKey').value.trim();if(k!==S.key){S.key=k;S.model='';S.models=[]}
+  if(!inClaude&&!S.key){toast('Falta conectar tu clave de Gemini.');return}
+  S.ready=true;save();renderHome();show('home');
+};
+$('#bkCopy').onclick=()=>{const t=JSON.stringify({...S,key:''});navigator.clipboard.writeText(t).then(()=>toast('Respaldo copiado (sin tu clave).'),()=>{$('#bkText').value=t;toast('Cópialo desde el cuadro de texto.')})};
+$('#bkLoad').onclick=()=>{try{const s=JSON.parse($('#bkText').value);if(!s.profiles)throw 0;S={...DEF,...s,key:S.key,model:S.model,models:S.models};save();renderSetup();toast('Progreso restaurado.')}catch(e){toast('Ese texto no es un respaldo válido.')}};
+
+/* ---------- home ---------- */
+const LV=['A1','A2','B1','B2','C1','C2'];
+const LVT={A1:'Principiante',A2:'Básico',B1:'Intermedio',B2:'Intermedio alto',C1:'Avanzado',C2:'Maestría'};
+function renderHome(){
+  paintAv();
+  const L=LG(S.cur),p=prof(S.cur);
+  $('#hHi').textContent='Hola'+(S.name?', '+S.name:'');
+  $('#hSub').textContent=L.t+' te espera para practicar '+L.n+'.';
+  const lc=$('#hLangs');lc.innerHTML='';S.langs.forEach(c=>{const b=el('button',null,LG(c).n);b.setAttribute('aria-pressed',c===S.cur);b.onclick=()=>{S.cur=c;save();renderHome()};lc.append(b)});
+  $('#hLvl').textContent=p.level;$('#hLvlTxt').textContent=LVT[p.level]+' · '+p.sessions.length+(p.sessions.length===1?' sesión':' sesiones');
+  const sk=$('#hSk');sk.innerHTML='';Object.keys(SKN).forEach(k=>{const r=el('div','sk');const bar=el('span');const i=el('i');i.style.width=Math.round(p.skills[k])+'%';bar.append(i);r.append(el('span',null,SKN[k]),bar,el('strong',null,String(Math.round(p.skills[k]))));sk.append(r)});
+  const pv=p.skills.pron;$('#hPrV').textContent=pv==null?'—':String(Math.round(pv));$('#hPrI').style.width=(pv||0)+'%';
+  const last=p.sessions[p.sessions.length-1];$('#hLast').hidden=!last;
+  if(last){$('#hSum').textContent=last.summary;$('#hHw').textContent=p.homework||'—';$('#hFoc').textContent=p.focus||'—'}
+  const er=p.errors.slice().sort((a,b)=>b.n-a.n).slice(0,4);$('#hErrC').hidden=!er.length;const ul=$('#hErr');ul.innerHTML='';
+  er.forEach(e=>{const li=el('li');li.append(el('strong',null,e.p),el('span','mute',' — '+e.ex+' → '+e.fix));ul.append(li)});
+  $('#hVocC').hidden=!p.vocab.length;$('#hVocN').textContent=p.vocab.length;const vl=$('#hVoc');vl.innerHTML='';
+  p.vocab.slice(-8).reverse().forEach(v=>{const li=el('li');li.append(el('strong',null,v.w),el('span','mute',' — '+v.es));vl.append(li)});
+  $('#hCalls').textContent=S.calls.length?S.calls.join(' y ')+' hrs':'Sin horario definido';
+  const up=$('#hUp');up.innerHTML='';up.hidden=!(!p.assessed||p.checkReady);
+  if(!p.assessed){up.append(el('h3',null,'Mide tu nivel real en '+L.n),el('p',null,'Test de 6 preguntas, unos 8 minutos. '+L.t+' no te corrige durante el test; al final verás tu nivel y en qué trabajar.'));const b=el('button',null,'Hacer el test ahora');b.onclick=()=>startSession('test');up.append(b)}
+  else if(p.checkReady){const nx=nextLv(p.level);up.append(el('h3',null,'¡Listo para el control de '+nx+'!'),el('p',null,'Dominas '+mastered(p)+' de 6 objetivos de '+p.level+'. Un control de 4 tareas decide si subes.'));const b=el('button',null,'Hacer el control');b.onclick=()=>startSession('check');const n=el('button',null,'Más tarde');n.style.marginLeft='8px';n.onclick=()=>{p.checkReady=false;save();renderHome()};up.append(b,n)}
+  $('#hRL').textContent=p.level;$('#hRN').textContent=p.level==='C2'?'maestría':nextLv(p.level);
+  $('#hRS').textContent=mastered(p)+' de 6 objetivos dominados (cada uno se domina al lograrlo en 2 sesiones). Para el control de subida necesitas 5 objetivos y nota promedio 75; hoy tienes '+Math.round(avgSk(p))+'.';
+  const nxo=nextObj(p);const ol=$('#hObj');ol.innerHTML='';
+  objList(p.level).forEach(o=>{const c=Math.min(p.obj[o.id]||0,2);const li=el('li',c?'p'+c:'');li.append(el('i'));const t=el('span',o.id===nxo.id&&c<2?'nx':null,o.t+(o.id===nxo.id&&c<2?' · próxima sesión':''));li.append(t);ol.append(li)});
+  $('#hTestB').textContent=p.assessed?'Repetir el test de nivel':'Hacer el test de nivel';$('#hTestB').onclick=()=>startSession('test');
+  const hs=p.sessions.slice(-12).filter(x=>x.scores&&x.scores.flu!=null);$('#hTr').hidden=hs.length<2;const tb=$('#hTrB');tb.innerHTML='';
+  hs.forEach(x=>{const v=Math.round(((+x.scores.flu||0)+(+x.scores.voc||0)+(+x.scores.gram||0))/3);const i=el('i');i.style.height=Math.max(4,v)+'%';i.title=x.date+': '+v;tb.append(i)});
+  $('#hEngine').textContent=inClaude?'Vista de prueba en Claude · el tutor usa Claude':'Motor: Gemini · '+(S.model||'sin modelo');
+}
+$('#hSet').onclick=()=>{renderSetup();show('setup')};
+$('#hGo').onclick=()=>startSession('practice');
+$('#hChat').onclick=()=>ring();
+/* ---------- incoming call ---------- */
+let ringCtx=null,ringT=null;
+function ring(){
+  const L=LG(S.cur);paintAv();$('#rName').textContent=L.t;$('#rSub').textContent='te está llamando · '+L.n;show('ring');
+  try{navigator.vibrate&&navigator.vibrate([600,400,600,400,600])}catch(e){}
+  try{ringCtx=new (window.AudioContext||window.webkitAudioContext)();const beep=()=>{if(!ringCtx)return;[0,.45].forEach(d=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.frequency.value=d?480:440;g.gain.setValueAtTime(.0001,ringCtx.currentTime+d);g.gain.exponentialRampToValueAtTime(.18,ringCtx.currentTime+d+.04);g.gain.exponentialRampToValueAtTime(.0001,ringCtx.currentTime+d+.4);o.connect(g).connect(ringCtx.destination);o.start(ringCtx.currentTime+d);o.stop(ringCtx.currentTime+d+.42)})};beep();ringT=setInterval(beep,2200)}catch(e){}
+  clearTimeout(ring.miss);ring.miss=setTimeout(()=>{if(!$('#ring').hidden){stopRing();renderHome();show('home');toast('Llamada perdida de '+L.t+'.')}},45000);
+}
+function stopRing(){clearInterval(ringT);ringT=null;clearTimeout(ring.miss);try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}try{ringCtx&&ringCtx.close()}catch(e){}ringCtx=null}
+$('#rYes').onclick=()=>{stopRing();startSession('practice')};
+$('#rNo').onclick=()=>{stopRing();renderHome();show('home')};
+/* ---------- call controls ---------- */
+function openKb(on){kbOpen=on;$('#kb').hidden=!on;$('#session').classList.toggle('kbopen',on);$('#kbBtn').textContent=on?'Voz':'Teclado';if(on){micStop();clearNudge()}}
+$('#kbBtn').onclick=()=>{openKb(!kbOpen);if(kbOpen)$('#msg').focus();else if(sess&&!sess.ended&&!busy&&!speaking)micStart()};
+$('#av').onclick=()=>{if(!sess||sess.ended||busy)return;if(speaking){stopSpeak();setAv('idle','')}if(!listening)micStart()};
+
+/* ---------- session ---------- */
+let sess=null,busy=false,nudgeT=null,clockT=null;
+const log=$('#log');
+function sys(){
+  const L=LG(S.cur),p=prof(S.cur);
+  return baseSys(L,p)+modeRules();
+}
+function baseSys(L,p){
+  return `You are ${L.t}, a warm, upbeat and PROACTIVE ${L.e} speaking coach on a live voice call with ${S.name||'the learner'}, a native Spanish speaker from Chile. Learner level: CEFR ${p.level}. Learner goal: ${S.goal}. Interests: ${[S.interests,...p.interests].filter(Boolean).join(', ')||'unknown yet'}.
+How you work: you lead the call. Greet by name, connect to what happened last time, introduce the topic, ask ONE question at a time, react to the content of their answers like a real person, follow up, and gently push them just above their level (i+1). Recycle the session's target structures and vocabulary naturally. Use realistic professional situations when the goal is professional, including short role-plays where you play a client or colleague.
+Spoken corrections: when the learner's last line has a real mistake, start your reply with ONE quick, friendly spoken tip in the target language that models the correct form (e.g. "Dica: a gente diz 'a maior dificuldade'."), then continue the conversation. Correct at most the 1-2 most important mistakes per turn; if the line is correct, praise briefly now and then. If the learner says they did not understand, repeat more slowly with simpler words.
+This learner is a Spanish speaker: watch especially for Spanish words slipped into the target language (false friends, words like departamento, cerca, con, la), gender agreement and preposition contractions, and help them replace those.
+Style: spoken language, 1-3 short sentences per turn, no lists, no markdown, no emojis. Spoken fields are ONLY in ${L.e}. Explanations for the learner are in natural Chilean Spanish using "tú" (never voseo or Argentine forms).`;
+}
+function modeRules(){
+  if(!sess)return'';
+  if(sess.mode==='test')return`\nMODE: PLACEMENT INTERVIEW. This is a friendly level test, not a lesson. Do NOT correct or give tips. Ask exactly one question per turn following the stages you are given, react in one short natural sentence, then ask the next question. Keep your own language clear and at a neutral B1 level so the learner understands.`;
+  if(sess.mode==='check')return`\nMODE: LEVEL-UP CHECK for ${nextLv(prof(S.cur).level)}. Friendly but demanding. Do NOT correct or give tips. Ask exactly one task per turn following the stages you are given.`;
+  return'';
+}
+function profileBrief(){const p=prof(S.cur);return JSON.stringify({level:p.level,skills:p.skills,recurring_errors:p.errors.slice().sort((a,b)=>b.n-a.n).slice(0,6).map(e=>e.p+' (e.g. '+e.ex+' -> '+e.fix+')'),recent_sessions:p.sessions.slice(-3).map(s=>s.date+': '+s.topic+' — '+s.summary),homework_given:p.homework,next_focus:p.focus,known_vocab_sample:p.vocab.slice(-15).map(v=>v.w)})}
+function transcript(){return sess.hist.slice(-24).map(h=>(h.r==='t'?'Tutor: ':'Learner: ')+h.x).join('\n')}
+
+function tutorBubble(text,es){
+  $('#sub').hidden=false;$('#subT').textContent=text;$('#subE').textContent=es||'';$('#subE').style.display='none';
+  $('#subRep').onclick=()=>speak(text);$('#subTr').onclick=()=>{const e=$('#subE');e.style.display=e.style.display==='block'?'none':'block'};
+  const b=el('div','b t',text);const e=el('div','es',es||'');const a=el('div','acts');
+  const p=el('button',null,'▶ Repetir');p.onclick=()=>speak(text);
+  const t=el('button',null,'Traducir');t.onclick=()=>{e.style.display=e.style.display==='block'?'none':'block'};
+  a.append(p,t);b.append(e,a);log.append(b);scroll();
+}
+function scroll(){log.scrollTop=log.scrollHeight}
+function sysLine(m){log.append(el('div','sys',m));scroll()}
+async function tutorSay(text,es){
+  sess.hist.push({r:'t',x:text});tutorBubble(text,es);
+  await speak(text);
+  if(!sess||sess.ended)return;
+  if(handsOn()){silent=0;micStart()}else armNudge();
+}
+function clearNudge(){clearTimeout(nudgeT);nudgeT=null}
+function armNudge(ms){clearNudge();if(!sess||sess.ended||sess.nudged>=2)return;nudgeT=setTimeout(nudge,ms||40000)}
+async function nudge(){
+  if(busy||listening||!sess||sess.ended||$('#msg').value.trim())return;
+  busy=true;setAv('thinking','Pensando…');sess.nudged=(sess.nudged||0)+1;
+  try{const r=await ask(sys(),`CONVERSATION SO FAR:\n${transcript()}\n\nThe learner has been silent for about 40 seconds after your last line. Help them restart: say one short, kind line in ${LG(S.cur).e} that rephrases your question more simply or offers two concrete options to choose from.\nReturn ONLY JSON: {"reply":"...","reply_es":"Spanish translation"}`);
+    busy=false;await tutorSay(String(r.reply||''),String(r.reply_es||''))}
+  catch(e){busy=false;setAv('idle','')}
+}
+
+const TEST_STAGES=['Introduce yourself: your name, where you live and what you do for work (A2).','Describe a typical working day and your routine (A2-B1).','Tell about a past experience with a client or a problem at work and how it ended (B1).','Hypothetical: what would you do if a big client cancelled a deal at the last minute? (B2)','Give and defend your opinion on a professional topic in your field, then respond to a counter-argument (B2-C1).','Abstract and nuanced: how will technology change your industry in ten years, and how should professionals prepare? (C1)'];
+function checkStages(p){const nx=nextLv(p.level);return objList(nx).slice(0,4).map(o=>'Task testing this '+nx+' can-do (described in Spanish): '+o.t)}
+async function startSession(mode){mode=['test','check'].includes(mode)?mode:'practice';
+  if(!inClaude&&!S.key){renderSetup();show('setup');toast('Primero conecta tu clave de Gemini.');return}
+  const L=LG(S.cur),p=prof(S.cur);
+  show('session');stopRing();paintAv();openKb(false);log.innerHTML='';$('#hints').hidden=true;setMsg('');$('#sub').hidden=true;
+  clearInterval(clockT);clockT=setInterval(()=>{if(!sess||sess.ended)return;const t=Math.floor((Date.now()-sess.start)/1000);$('#xTime').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},1000);
+  $('#xTutor').textContent=L.t;$('#xMeta').textContent=L.n+' · '+p.level;$('#plan').textContent='';
+  sess={mode,hist:[],turns:0,start:Date.now(),scores:[],ended:false,nudged:0,plan:null,stages:mode==='test'?TEST_STAGES:mode==='check'?checkStages(p):null,obj:mode==='practice'?nextObj(p):null};
+  $('#xMeta').textContent=L.n+' · '+(mode==='test'?'Test de nivel':mode==='check'?'Control para '+nextLv(p.level):p.level);
+  busy=true;setAv('thinking',L.t+' está preparando la sesión…');
+  try{
+    const openP=mode!=='practice'?`LEARNER: ${S.name||'the learner'}. STAGES (one per learner turn):\n${sess.stages.map((x,i)=>(i+1)+'. '+x).join('\n')}\nWrite your opening: greet them by name, explain in one sentence that this is a short ${mode==='test'?'level interview with '+sess.stages.length+' questions':'level-up check with '+sess.stages.length+' tasks'} and that there are no corrections until the end, then ask stage 1.\nReturn ONLY JSON: {"plan":{"topic_es":"${mode==='test'?'Test de nivel':'Control de nivel'}"},"opening":"...","opening_es":"Spanish translation"}`:null;
+    const r=await ask(sys(),openP||`LEARNER PROFILE: ${profileBrief()}
+TODAY: ${today()}. Sessions so far: ${p.sessions.length}.
+TODAY'S TARGET OBJECTIVE (level ${p.level}, written in Spanish): "${sess.obj.t}". Design the session so the learner must perform this objective, for example with a short role-play.
+Plan today's 10-minute speaking session: pick a realistic topic or scenario that fits the goal and interests, builds on the next focus and recurring errors, and is different from recent sessions. Choose 2 target structures and 4-6 target words or phrases for level ${p.level}.
+Then write your opening line(s) of the call: greet the learner by name, ${p.sessions.length?'briefly recall something from last session or the homework,':'welcome them to their first session,'} set the scene and ask your first question.
+Return ONLY JSON: {"plan":{"topic_es":"topic in Spanish","structures":["..."],"vocab":["..."]},"opening":"...","opening_es":"Spanish translation"}`);
+    sess.plan=r.plan||{};$('#plan').textContent=mode==='practice'?'Hoy: '+String(sess.plan.topic_es||'conversación')+' · Objetivo: '+sess.obj.t:(mode==='test'?'Test de nivel':'Control de nivel')+' · pregunta 1 de '+sess.stages.length;
+    busy=false;await tutorSay(String(r.opening||''),String(r.opening_es||''));
+  }catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar');b.onclick=()=>startSession(mode);log.append(b)}
+}
+
+async function send(){
+  const text=$('#msg').value.trim();if(!text||busy||!sess||sess.ended)return;
+  clearNudge();stopSpeak();setMsg('');base='';silent=0;sess.nudged=0;$('#hints').hidden=true;
+  log.append(el('div','b u',text));scroll();
+  sess.hist.push({r:'u',x:text});sess.turns++;
+  busy=true;setAv('thinking','Pensando…');
+  const mins=Math.round((Date.now()-sess.start)/60000);
+  if(sess.mode!=='practice')return sendTest();
+  if(sess.drill){busy=false;sess.hist.pop();sess.turns--;return drillTurn(text)}
+  try{
+    const r=await ask(sys(),`SESSION PLAN: ${JSON.stringify(sess.plan)}
+TARGET OBJECTIVE: "${sess.obj?sess.obj.t:''}" — steer the conversation so the learner has to perform it.
+LEARNER PROFILE: ${profileBrief()}
+CONVERSATION SO FAR:
+${transcript()}
+
+Learner turns so far: ${sess.turns}. Minutes elapsed: ${mins}.
+The learner's last message is the final "Learner" line. It may come from speech recognition, so ignore missing punctuation and capitalisation and do not correct those. If they used Spanish words, show how to say it in ${LG(S.cur).e}.
+${sess.turns>=10||mins>=12?'Time is up: in "reply" react briefly, thank them, give one line of encouragement, say goodbye, and set "end": true.':'Keep the conversation going and set "end": false.'}
+${(S.reps??2)>0?`If there was a real mistake: "reply" is ONLY the short spoken tip (naming the correct form, not the learner's whole sentence) plus a request to say the first practice sentence, which you include at the end (do NOT ask your next question yet); "drills" is a list of ${S.reps} DIFFERENT short sentences (max 10 words each) that apply the SAME correction in new, everyday or professional contexts, never the learner's full original sentence; write numbers as digits, because speech recognition transcribes them that way (e.g. for "He had two months" -> ["He was two months old.","My daughter is 32 years old.","The building is 10 years old."]); "next" is the turn you will say after they repeat it correctly (react to what they said and ask your next question), with "next_es" its Spanish translation. If there was no mistake, "drill" and "next" are null and "reply" continues the conversation.`:'If there was a real mistake, "reply" must begin with the short spoken tip described in your instructions.'}
+Return ONLY JSON:
+{"reply":"your next spoken turn","reply_es":"Spanish translation","drills":null,"next":null,"next_es":null,
+"fix":null or {"corrected":"the learner's message corrected","notes":["short explanation in Spanish of each real mistake"]},
+"natural":"a more natural native way to say the learner's message, or null if already natural",
+"scores":{"flu":0-100,"voc":0-100,"gram":0-100},
+"end":false}`);
+    busy=false;feedback(r);if(!(r.fix&&r.fix.corrected))happy();
+    if(r.scores)sess.scores.push(r.scores);
+    const dl=(Array.isArray(r.drills)?r.drills:r.drill?[r.drill]:[]).map(String).filter(Boolean).slice(0,S.reps??2);
+    if((S.reps??2)>0&&dl.length&&r.next&&!r.end){sess.drill={list:dl,i:0,t:dl[0],left:dl.length,tries:0,next:String(r.next),next_es:String(r.next_es||''),n:dl.length};drillUI()}
+    await tutorSay(String(r.reply||''),String(r.reply_es||''));
+    if(r.end)finish();
+  }catch(e){busy=false;setAv('idle','');sess.hist.pop();sess.turns--;sysLine(errMsg(e));setMsg(text)}
+}
+/* ---------- repetition drills ---------- */
+const DRL={pt:['Muito bem! Agora esta:','Perfeito!','Quase! Escuta:'],en:['Well done! Now this one:','Perfect!','Almost! Listen:'],es:['¡Bien! Ahora esta:','¡Perfecto!','¡Casi! Escucha:'],fr:['Très bien ! Maintenant celle-ci :','Parfait !','Presque ! Écoute :'],it:['Bene! Adesso questa:','Perfetto!','Quasi! Ascolta:'],de:['Gut! Jetzt diesen:','Perfekt!','Fast! Hör zu:']};
+const drl=()=>DRL[S.cur.slice(0,2)]||DRL.en;
+function simil(a,b){const n=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}' ]/gu,' ').split(/\s+/).filter(Boolean);const A=n(a),B=n(b);if(!A.length)return 0;
+  const dp=Array.from({length:A.length+1},()=>Array(B.length+1).fill(0));for(let i=A.length-1;i>=0;i--)for(let j=B.length-1;j>=0;j--)dp[i][j]=A[i]===B[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);return dp[0][0]/Math.max(A.length,B.length)}
+function drillUI(){const d=sess&&sess.drill;if(!d)return;$('#plan').textContent='Repite: «'+d.t+'» · '+(d.n-d.left+1)+' de '+d.n}
+async function drillTurn(text){
+  const d=sess.drill;
+  const ok=simil(d.t,text)>=.8;const [again,good,almost]=drl();
+  if(ok){d.left--;d.tries=0;happy();
+    if(d.left>0){d.i++;d.t=d.list[d.i]||d.t;drillUI();await tutorSay(again+' '+d.t,'')}
+    else{sess.drill=null;$('#plan').textContent='Hoy: '+String((sess.plan&&sess.plan.topic_es)||'conversación')+(sess.obj?' · Objetivo: '+sess.obj.t:'');sess.drilled=(sess.drilled||0)+1;await tutorSay(good+' '+d.next,d.next_es)}}
+  else{d.tries++;
+    if(d.tries>=3){sess.drill=null;await tutorSay(d.next,d.next_es)}
+    else await tutorSay(almost+' '+d.t,'')}
+}
+async function sendTest(){
+  const n=sess.stages.length,done=sess.turns>=n;
+  try{
+    const r=await ask(sys(),`STAGES:\n${sess.stages.map((x,i)=>(i+1)+'. '+x).join('\n')}
+CONVERSATION SO FAR:
+${transcript()}
+
+The learner has now answered ${sess.turns} of ${n} stages (their answers may come from speech recognition; ignore punctuation).
+${done?'That was the last answer. React in one warm sentence, thank them and say the result will appear on the screen now. Set "end": true.':'React in one short natural sentence (no corrections) and ask stage '+(sess.turns+1)+'. If the learner clearly did not understand the question, rephrase it more simply instead and do not advance. Set "end": false and "advanced": true or false.'}
+Return ONLY JSON: {"reply":"...","reply_es":"Spanish translation","end":${done},"advanced":true}`);
+    busy=false;
+    if(r.advanced===false&&!done)sess.turns--;
+    $('#plan').textContent=(sess.mode==='test'?'Test de nivel':'Control de nivel')+' · '+(done?'terminado':'pregunta '+Math.min(sess.turns+1,n)+' de '+n);
+    await tutorSay(String(r.reply||''),String(r.reply_es||''));
+    if(done||r.end)finish();
+  }catch(e){busy=false;setAv('idle','');sess.hist.pop();sess.turns--;sysLine(errMsg(e));setMsg($('#msg').value||'')}
+}
+function feedback(r){
+  const f=el('div','fix');const c=r.fix;
+  if(c&&c.corrected){const p=el('div');p.append(el('span',null,'Corrección: '),el('strong',null,String(c.corrected)));f.append(p);
+    if(Array.isArray(c.notes)&&c.notes.length){const u=el('ul');c.notes.forEach(n=>u.append(el('li',null,String(n))));f.append(u)}}
+  else f.append(el('div',null,'Bien dicho, sin errores.'));
+  if(r.natural){const p=el('div','mute');p.style.marginTop='6px';p.textContent='Más natural: '+r.natural+' ';const b=el('button',null,'▶');b.style.cssText='min-height:30px;padding:0 10px';b.onclick=()=>speak(String(r.natural));p.append(b);f.append(p)}
+  log.append(f);scroll();
+}
+$('#send').onclick=send;
+$('#msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('#msg').oninput=clearNudge;
+$('#stuck').onclick=async()=>{
+  if(busy||!sess)return;clearNudge();const h=$('#hints');h.hidden=false;h.textContent='Buscando ideas…';
+  try{const r=await ask(sys(),`CONVERSATION SO FAR:\n${transcript()}\n\nThe learner is stuck. Suggest 3 different things they could say next in ${LG(S.cur).e}, at level ${prof(S.cur).level}, using the session targets when natural. Return ONLY JSON: {"s":[{"t":"suggestion","es":"Spanish meaning"}]}`);
+    h.innerHTML='';(r.s||[]).forEach(s=>{const b=el('button');b.append(el('span',null,String(s.t)),el('small',null,String(s.es||'')));b.onclick=()=>{openKb(true);setMsg(String(s.t));$('#msg').focus()};h.append(b)})}
+  catch(e){h.textContent=errMsg(e)}
+};
+
+async function finish(){
+  if(!sess||sess.ended)return;sess.ended=true;clearNudge();micStop();
+  if(sess.turns<2){sysLine('Sesión muy corta: no la registro en tu progreso.');return}
+  busy=true;setAv('thinking','Preparando tu informe…');
+  const p=prof(S.cur);
+  if(sess.mode!=='practice')return assess(p);
+  try{
+    const r=await ask(sys(),`You are now writing the post-call report. LEARNER PROFILE BEFORE THE CALL: ${profileBrief()}
+SESSION PLAN: ${JSON.stringify(sess.plan)}
+FULL CONVERSATION:
+${sess.hist.map(h=>(h.r==='t'?'Tutor: ':'Learner: ')+h.x).join('\n')}
+
+Evaluate only the learner's lines, against CEFR ${p.level}.
+Return ONLY JSON:
+{"summary_es":"2-3 sentences in Spanish on how it went, specific and encouraging",
+"scores":{"flu":0-100,"voc":0-100,"gram":0-100},
+"errors":[{"pattern_es":"short name of the error type in Spanish","example":"what the learner said","fix":"correct form"}],
+"vocab":[{"w":"useful word or phrase from this session","es":"Spanish meaning"}],
+"homework_es":"one concrete, short task before the next call",
+"focus_es":"what the next session should target",
+"interests":["topics the learner showed interest in"],
+"level_signal":"up" if the learner clearly performed above ${p.level} with few errors, "down" if clearly below, else "stay",
+"objectives_met":[ids from this list that the learner clearly performed well in this call: ${JSON.stringify(objList(p.level))}]}
+At most 4 errors and 6 vocab items.`);
+    busy=false;setAv('idle','');merge(p,r);report(r);
+  }catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar informe');b.onclick=()=>{sess.ended=false;b.remove();finish()};log.append(b)}
+}
+function merge(p,r){
+  const sc=r.scores||{};Object.keys(SKN).forEach(k=>{const v=+sc[k];if(v>=0&&v<=100)p.skills[k]=Math.round(p.skills[k]*.7+v*.3)});
+  (r.errors||[]).forEach(e=>{if(!e||!e.pattern_es)return;const f=p.errors.find(x=>x.p.toLowerCase()===String(e.pattern_es).toLowerCase());if(f){f.n++;f.ex=String(e.example||f.ex);f.fix=String(e.fix||f.fix);f.last=today()}else p.errors.push({p:String(e.pattern_es),ex:String(e.example||''),fix:String(e.fix||''),n:1,last:today()})});
+  p.errors=p.errors.slice(-30);
+  (r.vocab||[]).forEach(v=>{if(v&&v.w&&!p.vocab.some(x=>x.w.toLowerCase()===String(v.w).toLowerCase()))p.vocab.push({w:String(v.w),es:String(v.es||''),d:today()})});
+  (r.interests||[]).forEach(i=>{i=String(i);if(i&&!p.interests.includes(i))p.interests.push(i)});p.interests=p.interests.slice(-12);
+  p.homework=String(r.homework_es||'');p.focus=String(r.focus_es||'');
+  p.sessions.push({date:today(),topic:String((sess.plan&&sess.plan.topic_es)||''),summary:String(r.summary_es||''),scores:r.scores||{},signal:String(r.level_signal||'stay'),turns:sess.turns});
+  const ids=objList(p.level).map(o=>o.id);(r.objectives_met||[]).forEach(id=>{id=String(id);if(ids.includes(id))p.obj[id]=(p.obj[id]||0)+1});
+  if(p.level!=='C2'&&mastered(p)>=5&&avgSk(p)>=75)p.checkReady=true;
+  save();
+}
+function report(r){
+  const d=el('div','report');d.append(el('h3',null,'Informe de la sesión'),el('p',null,String(r.summary_es||'')));
+  const sc=r.scores||{};Object.keys(SKN).forEach(k=>{const row=el('div','sk');const bar=el('span');const i=el('i');i.style.width=(+sc[k]||0)+'%';bar.append(i);row.append(el('span',null,SKN[k]),bar,el('strong',null,String(+sc[k]||0)));d.append(row)});
+  const met=(r.objectives_met||[]).map(String).map(id=>objList(prof(S.cur).level).find(o=>o.id===id)).filter(Boolean);
+  if(met.length){const p=el('p');p.append(el('strong',null,'Objetivos logrados hoy: '),document.createTextNode(met.map(o=>o.t).join(' · ')));d.append(p)}
+  if(r.homework_es){const p=el('p');p.append(el('strong',null,'Tarea: '),document.createTextNode(String(r.homework_es)));d.append(p)}
+  const b=el('button','pri','Volver al inicio');b.onclick=()=>{renderHome();show('home')};d.append(b);
+  log.append(d);scroll();
+}
+async function assess(p){
+  const isTest=sess.mode==='test',nx=nextLv(p.level);
+  try{
+    const r=await ask(baseSys(LG(S.cur),p),`You are a certified CEFR oral examiner. ${isTest?'Place the learner on the CEFR scale from this placement interview.':'Decide if the learner now performs consistently at '+nx+' (current level '+p.level+').'}
+STAGES: ${JSON.stringify(sess.stages)}
+FULL CONVERSATION:
+${sess.hist.map(h=>(h.r==='t'?'Examiner: ':'Learner: ')+h.x).join('\n')}
+
+Judge only the learner's lines: range, accuracy, fluency, coherence and interaction. Speech recognition may have removed punctuation; ignore that. Be honest, not generous.
+Return ONLY JSON:
+{${isTest?'"level":"A1|A2|B1|B2|C1|C2","confidence":"alta|media|baja",':'"passed":true or false,'}
+"skills":{"flu":0-100,"voc":0-100,"gram":0-100},
+"summary_es":"3 sentences in Chilean Spanish explaining the result with concrete evidence",
+"strengths_es":["2-3 short strengths"],
+"errors":[{"pattern_es":"","example":"","fix":""}],
+"focus_es":"what to work on next",
+"objectives_met":[ids the learner clearly showed, from: ${JSON.stringify(objList(isTest?p.level:nx).concat(isTest?objList(nextLv(p.level)):[]))}]}`);
+    busy=false;setAv('idle','');
+    const sk=r.skills||{};Object.keys(SKN).forEach(k=>{const v=+sk[k];if(v>=0&&v<=100)p.skills[k]=isTest?Math.round(v):Math.round(p.skills[k]*.5+v*.5)});
+    (r.errors||[]).forEach(e=>{if(e&&e.pattern_es&&!p.errors.some(x=>x.p.toLowerCase()===String(e.pattern_es).toLowerCase()))p.errors.push({p:String(e.pattern_es),ex:String(e.example||''),fix:String(e.fix||''),n:1,last:today()})});
+    p.focus=String(r.focus_es||p.focus);
+    let head;
+    if(isTest){const lv=LV.includes(r.level)?r.level:p.level;p.level=lv;p.assessed=today();head='Tu nivel: '+lv+' · '+LVT[lv]}
+    else{if(r.passed){p.level=nx;head='¡Aprobaste! Ahora eres '+nx}else head='Todavía no: sigues en '+p.level;p.checkReady=false}
+    const ids=objList(p.level).map(o=>o.id);(r.objectives_met||[]).forEach(id=>{id=String(id);if(ids.includes(id))p.obj[id]=Math.max(p.obj[id]||0,1)});
+    p.tests.push({date:today(),mode:sess.mode,result:isTest?p.level:(r.passed?'aprobado':'no aprobado')});
+    p.sessions.push({date:today(),topic:isTest?'Test de nivel':'Control de nivel',summary:String(r.summary_es||''),scores:r.skills||{},signal:'stay',turns:sess.turns});
+    save();
+    const d=el('div','report');d.append(el('h3',null,head));if(isTest&&r.confidence)d.append(el('p','small mute','Confianza del resultado: '+r.confidence));
+    d.append(el('p',null,String(r.summary_es||'')));
+    if(Array.isArray(r.strengths_es)&&r.strengths_es.length){const u=el('ul','list');r.strengths_es.forEach(x=>u.append(el('li',null,String(x))));d.append(el('strong',null,'Fortalezas'),u)}
+    if(r.focus_es){const q=el('p');q.append(el('strong',null,'A trabajar: '),document.createTextNode(String(r.focus_es)));d.append(q)}
+    const b=el('button','pri','Volver al inicio');b.onclick=()=>{renderHome();show('home')};d.append(b);log.append(d);scroll();
+  }catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar resultado');b.onclick=()=>{b.remove();busy=true;assess(p)};log.append(b)}
+}
+$('#xEnd').onclick=()=>{stopSpeak();clearNudge();if(sess&&!sess.ended){if(sess.turns<2){sess.ended=true;micStop();renderHome();show('home')}else finish()}else{renderHome();show('home')}};
+
+
+/* ---------- pronunciation ---------- */
+let pCur=null,pBlob=null,pRecr=null,pStream=null,pTimer=null,pBusy=false;
+const canRecord=!inClaude&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+async function askAudio(system,prompt,blob){
+  const buf=await blob.arrayBuffer();let bin='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+  const model=S.model||'gemini-3.5-flash';
+  const r=await fetch(G+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},
+    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:(blob.type||'audio/webm').split(';')[0],data:btoa(bin)}}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}})});
+  if(r.status===429)throw{code:'rate_limited'};
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'http',status:r.status,message:m}}
+  const j=await r.json();const txt=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
+  if(!txt)throw{code:'empty'};return parseJSON(txt);
+}
+const pSys=()=>`You are an expert ${LG(S.cur).e} pronunciation coach for native Spanish speakers from Chile. You know exactly which sounds are hard for them in ${LG(S.cur).e}. Explanations in natural Chilean Spanish with "tú", short and concrete (mouth, tongue, lips, stress).`;
+function openPron(){
+  if(!inClaude&&!S.key){renderSetup();show('setup');toast('Primero conecta tu clave de Gemini.');return}
+  const L=LG(S.cur),p=prof(S.cur);$('#pMeta').textContent=L.n+' · '+p.level;show('pron');
+  $('#pHow').textContent=canRecord?'Gemini escucha tu grabación y evalúa cada palabra y cada sonido.':inClaude?'En esta vista de prueba se evalúa lo que el reconocimiento de voz entendió. En tu Android, Gemini escuchará la grabación real.':'Este navegador no permite grabar audio: se evaluará lo que el reconocimiento de voz entienda.';
+  if(!pCur)newPhrase();
+}
+async function newPhrase(){
+  if(pBusy)return;pBusy=true;pCur=null;pBlob=null;$('#pRes').hidden=true;$('#pLive').textContent='';$('#pSay').textContent='Preparando una frase…';$('#pEs').textContent='';$('#pFoc').hidden=true;
+  const p=prof(S.cur);
+  try{const r=await ask(pSys(),`Give ONE sentence (7-14 words) in ${LG(S.cur).e} for a CEFR ${p.level} learner whose goal is: ${S.goal}. Make it natural and useful at work. It must contain one or two sounds that are hard for Spanish speakers${p.pronWeak.length?'; prioritise these weak sounds of this learner: '+p.pronWeak.slice().sort((a,b)=>b.n-a.n).slice(0,4).map(w=>w.s).join(', '):''}. Vary the topic (seed ${Math.random().toString(36).slice(2,7)}).
+Return ONLY JSON: {"t":"sentence","es":"Spanish translation","focus_es":"the sound(s) being practised, explained in 4-8 words of Spanish"}`);
+    pCur={t:String(r.t||''),es:String(r.es||''),f:String(r.focus_es||'')};
+    $('#pSay').textContent=pCur.t;$('#pEs').textContent=pCur.es;if(pCur.f){$('#pFoc').hidden=false;$('#pFoc').textContent='Sonido: '+pCur.f}
+  }catch(e){$('#pSay').textContent=errMsg(e)}
+  pBusy=false;
+}
+$('#hPron').onclick=openPron;
+$('#pBack').onclick=()=>{pStop(true);renderHome();show('home')};
+$('#pNext').onclick=()=>newPhrase();
+$('#pAgain').onclick=()=>{$('#pRes').hidden=true;$('#pRec').click()};
+$('#pListen').onclick=()=>{if(pCur)speak(pCur.t)};
+$('#pSlow').onclick=()=>{if(!pCur)return;const r=S.rate;S.rate=.7;speak(pCur.t).then(()=>{S.rate=r});setTimeout(()=>{S.rate=r},50)};
+$('#pMine').onclick=()=>{if(pBlob){try{new Audio(URL.createObjectURL(pBlob)).play()}catch(e){}}};
+function pRecUI(on){const b=$('#pRec');b.classList.toggle('rec',on);b.classList.toggle('acc',!on);b.textContent=on?'■ Detener':'● Grabar'}
+$('#pRec').onclick=async()=>{
+  if(!pCur||pBusy)return;stopSpeak();
+  if(canRecord){
+    if(pRecr&&pRecr.state==='recording'){pStop();return}
+    try{pStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('Permite el micrófono para Falando.');return}
+    const chunks=[];pRecr=new MediaRecorder(pStream);pRecr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    pRecr.onstop=()=>{pStream.getTracks().forEach(t=>t.stop());if(pRecr._cancel)return;pBlob=new Blob(chunks,{type:pRecr.mimeType||'audio/webm'});evalAudio(pBlob)};
+    pRecr.start();pRecUI(true);$('#pLive').textContent='Grabando… di la frase y pulsa Detener';clearTimeout(pTimer);pTimer=setTimeout(()=>pStop(),15000);return}
+  // text fallback (Claude preview or browsers without recording)
+  if(listening){micStop();return}
+  pFallback=true;base='';setMsg('');micStart();pRecUI(true);$('#pLive').textContent='Escuchando…';
+};
+let pFallback=false;
+function pStop(cancel){clearTimeout(pTimer);if(pRecr&&pRecr.state==='recording'){pRecr._cancel=!!cancel;pRecr.stop()}pRecUI(false)}
+async function evalAudio(blob){
+  pBusy=true;$('#pLive').textContent='Analizando tu pronunciación…';
+  try{const r=await askAudio(pSys(),`TARGET SENTENCE: "${pCur.t}"
+The attached audio is the learner reading it. Listen carefully and evaluate the PRONUNCIATION (sounds, stress, rhythm), not the grammar. Be precise and honest.
+Return ONLY JSON: {"heard":"what you heard","score":0-100,"words":[{"w":"each word of the target, in order","ok":true or false,"note_es":"if not ok: what was wrong, 3-8 words"}],"sounds":[{"s":"sound with IPA and spelling, e.g. /ɐ̃w̃/ (ão)","tip_es":"how to fix it, one or two sentences"}],"verdict_es":"one encouraging sentence"}
+At most 3 sounds. If the audio is silent or unclear, return score 0 and say so in verdict_es.`,blob);
+    showPron(r,true)}
+  catch(e){$('#pLive').textContent=errMsg(e)}
+  pBusy=false;
+}
+async function evalText(heard){
+  pBusy=true;$('#pLive').textContent='Analizando…';
+  try{const r=await ask(pSys(),`TARGET SENTENCE: "${pCur.t}"
+Speech recognition heard the learner say: "${heard}".
+Infer pronunciation problems from the differences (a word recognised wrongly usually means it was mispronounced). Ignore punctuation and capitalisation.
+Return ONLY JSON: {"heard":"${heard.replace(/"/g,"'")}","score":0-100,"words":[{"w":"each word of the target, in order","ok":true or false,"note_es":"if not ok: likely problem, 3-8 words"}],"sounds":[{"s":"sound with IPA and spelling","tip_es":"how to fix it"}],"verdict_es":"one encouraging sentence"} At most 3 sounds.`);
+    showPron(r,false)}
+  catch(e){$('#pLive').textContent=errMsg(e)}
+  pBusy=false;
+}
+function showPron(r,audio){
+  const p=prof(S.cur),sc=Math.max(0,Math.min(100,Math.round(+r.score||0)));
+  $('#pLive').textContent=r.heard?'Se escuchó: “'+r.heard+'”':'';
+  $('#pRes').hidden=false;$('#pScore').textContent=sc+'%';$('#pVerdict').textContent=String(r.verdict_es||'');
+  const w=$('#pWords');w.innerHTML='';(Array.isArray(r.words)?r.words:[]).forEach(x=>{const sp=el('span',x.ok?'w-ok':'w-bad',String(x.w||''));if(!x.ok&&x.note_es)sp.title=String(x.note_es);w.append(sp,' ')});
+  const bad=(r.words||[]).filter(x=>!x.ok&&x.note_es);
+  const sd=$('#pSounds');sd.innerHTML='';
+  bad.forEach(x=>{const d=el('div','snd');d.append(el('strong',null,String(x.w)),document.createTextNode(' — '+String(x.note_es)));sd.append(d)});
+  (r.sounds||[]).forEach(x=>{const d=el('div','snd');d.append(el('strong',null,String(x.s||'')),el('div',null,String(x.tip_es||'')));sd.append(d)});
+  $('#pMine').hidden=!audio||!pBlob;
+  if(sc>0){p.skills.pron=p.skills.pron==null?sc:Math.round(p.skills.pron*.8+sc*.2);
+    (r.sounds||[]).forEach(x=>{const k=String(x.s||'').trim();if(!k)return;const f=p.pronWeak.find(y=>y.s===k);if(f)f.n++;else p.pronWeak.push({s:k,n:1})});p.pronWeak=p.pronWeak.slice(-20);save()}
+}
+
+/* ---------- scheduled calls (push) ---------- */
+const VAPID_PUBLIC='BPUNkmobAsm1CP5Yyz_j7UdsGiFWy4iYXsj8UciO6Rwrursb0QkEDpgH4dy3UPqe2qnvTjWSu1ZIBa8l6nxiyU4';
+function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function enableCalls(){
+  const m=$('#cMsg');m.className='small';
+  if(inClaude||!('serviceWorker' in navigator)||!('PushManager' in window)){m.className='small err';m.textContent='Esto funciona en la app instalada en tu Android, no en esta vista.';return}
+  try{
+    const perm=await Notification.requestPermission();if(perm!=='granted'){m.className='small err';m.textContent='Sin permiso de notificaciones: actívalo en los ajustes de Chrome para este sitio.';return}
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+    S.pushSub=JSON.stringify(sub);save();showSub();m.className='small ok';m.textContent='Listo en este teléfono. Falta pegar el código en GitHub.';
+  }catch(e){m.className='small err';m.textContent='No se pudo activar: '+(e&&e.message||e)}
+}
+function showSub(){$('#cOut').hidden=!S.pushSub;$('#cSub').value=S.pushSub||''}
+$('#cOn').onclick=enableCalls;
+$('#cCopy').onclick=()=>{navigator.clipboard.writeText($('#cSub').value).then(()=>toast('Código copiado.'),()=>{$('#cSub').select();toast('Selecciónalo y cópialo.')})};
+/* ---------- start ---------- */
+addEventListener('hashchange',()=>{if(location.hash==='#llamar'&&S.ready&&(!sess||sess.ended))ring()});
+if(S.ready){renderHome();if(location.hash==='#llamar')ring();else show('home')}else{renderSetup();show('setup')}
+if(!inClaude&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
