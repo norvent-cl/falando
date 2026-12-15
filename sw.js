@@ -1,4 +1,4 @@
-const CACHE = 'falando-v6';
+const CACHE = 'falando-v7';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',...['pt-BR','en-US','pt-PT','en-GB'].flatMap(k=>['rest','smile','a','o'].map(m=>`./avatars/${k}-${m}.svg`))];
 
 self.addEventListener('install', e => {

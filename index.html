@@ -128,6 +128,8 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
 .hero .av{--s:104px;background:#ffffff26}
 .hbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .lchips button{min-height:40px}
+.langpick{display:grid;gap:4px;font-size:14px;font-weight:600;flex:1 1 220px}
+.langpick select{font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
 .card h3{font-size:18px;margin-bottom:10px}
 .lvl{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
@@ -155,7 +157,8 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
     <div><h1 id="hHi">Hola</h1><p id="hSub"></p></div>
   </div></div>
   <div class="wrap">
-    <div class="hbar"><div class="chips lchips" id="hLangs"></div><button id="hSet" aria-label="Configuración">Ajustes</button></div>
+    <div class="hbar"><label class="langpick">Idioma de hoy<select id="hLangSel" aria-label="Idioma para practicar"></select></label><button id="hSet" aria-label="Configuración">Ajustes</button></div>
+    <div class="chips lchips" id="hLangs" style="margin:-4px 0 12px"></div>
     <div class="card" id="hInst" hidden><h3>Instala Falando en tu pantalla de inicio</h3><p class="small" id="hInstT" style="margin:0 0 10px">Tendrás un ícono propio y se abrirá como app, sin la barra de Chrome.</p><button class="pri" id="hInstB">Instalar ahora</button></div>
     <div class="card up" id="hUp" hidden></div>
     <button class="acc go" id="hGo">Llamar ahora</button>
@@ -481,7 +484,11 @@ function renderHome(){
   const L=LG(S.cur),p=prof(S.cur);
   $('#hHi').textContent='Hola'+(S.name?', '+S.name:'');
   $('#hSub').textContent=L.t+' te espera para practicar '+L.n+'.';
-  const lc=$('#hLangs');lc.innerHTML='';S.langs.forEach(c=>{const b=el('button',null,LG(c).n);b.setAttribute('aria-pressed',c===S.cur);b.onclick=()=>{S.cur=c;save();renderHome()};lc.append(b)});
+  const sel=$('#hLangSel');sel.innerHTML='';
+  const g1=document.createElement('optgroup');g1.label='Tus idiomas';const g2=document.createElement('optgroup');g2.label='Agregar otro idioma';
+  LANGS.forEach(l=>{const o=el('option',null,l[1]);o.value=l[0];(S.langs.includes(l[0])?g1:g2).append(o)});sel.append(g1,g2);sel.value=S.cur;
+  sel.onchange=()=>{const c=sel.value;if(!S.langs.includes(c))S.langs.push(c);S.cur=c;save();renderHome();toast('Ahora practicas '+LG(c).n+' con '+LG(c).t+'.')};
+  const lc=$('#hLangs');lc.innerHTML='';if(S.langs.length>1)S.langs.forEach(c=>{const b=el('button',null,LG(c).n);b.setAttribute('aria-pressed',c===S.cur);b.onclick=()=>{S.cur=c;save();renderHome()};lc.append(b)});
   $('#hLvl').textContent=p.level;$('#hLvlTxt').textContent=LVT[p.level]+' · '+p.sessions.length+(p.sessions.length===1?' sesión':' sesiones');
   const sk=$('#hSk');sk.innerHTML='';Object.keys(SKN).forEach(k=>{const r=el('div','sk');const bar=el('span');const i=el('i');i.style.width=Math.round(p.skills[k])+'%';bar.append(i);r.append(el('span',null,SKN[k]),bar,el('strong',null,String(Math.round(p.skills[k]))));sk.append(r)});
   const pv=p.skills.pron;$('#hPrV').textContent=pv==null?'—':String(Math.round(pv));$('#hPrI').style.width=(pv||0)+'%';
@@ -990,6 +997,8 @@ addEventListener('appinstalled',()=>{instEvt=null;$('#hInst').hidden=true;toast(
 function showInst(){$('#hInst').hidden=inClaude||standalone();$('#hInstB').textContent=instEvt?'Instalar ahora':'Cómo instalar';}
 $('#hInstB').onclick=async()=>{if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;showInst()}else $('#hInstT').textContent='En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal» o «Instalar aplicación». Luego abre Falando desde su ícono.'};
 showInst();
+/* keep the learning profile from being cleared under storage pressure */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 /* ---------- start ---------- */
 addEventListener('hashchange',()=>{if(location.hash==='#llamar'&&S.ready&&(!sess||sess.ended))ring()});
 if(S.ready){renderHome();if(location.hash==='#llamar')ring();else show('home')}else{renderSetup();show('setup')}
