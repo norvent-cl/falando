@@ -109,6 +109,12 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="cOn">Activar llamadas en este teléfono</button><span id="cMsg" class="small"></span></div>
       <div id="cOut" hidden><p class="small" style="margin:10px 0 6px">Copia este código y pégalo en GitHub como el secreto <strong>PUSH_SUBSCRIPTION</strong>:</p><textarea id="cSub" rows="4" readonly></textarea><button id="cCopy" style="margin-top:8px">Copiar código</button></div>
     </div>
+    <div class="keybox" id="invBox" style="margin-top:16px">
+      <div class="f" style="margin-top:0">Invitar a probar<small>Crea un link para que otra persona use Falando con una clave tuya, sin configurar nada. Recomendado: una clave de demo creada en un proyecto aparte de AI Studio, sin facturación, que puedas borrar al terminar la prueba.</small></div>
+      <label class="f" style="margin:8px 0">Clave para invitados<input id="invKey" type="password" autocomplete="off" placeholder="Pega aquí la clave de demo (si la dejas vacía se usa la tuya)"></label>
+      <button id="invMake">Crear link de invitación</button>
+      <div id="invOut" hidden><p class="small" style="margin:10px 0 6px">Manda este link por WhatsApp. Quien lo abra queda conectado con esa clave:</p><textarea id="invLink" rows="3" readonly></textarea><button id="invCopy" style="margin-top:8px">Copiar link</button><p class="small err" id="invWarn"></p></div>
+    </div>
     <p class="small mute" id="claudeNote" hidden>Vista de prueba dentro de Claude: aquí el tutor funciona con Claude. En tu Android usará tu clave de Gemini.</p>
     <div style="display:flex;gap:10px;margin:20px 0 8px"><button class="pri" id="sSave" style="flex:1">Guardar y empezar</button></div>
     <details style="margin:16px 0 40px"><summary class="small" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Respaldo de tu progreso</summary>
@@ -450,7 +456,7 @@ function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speak
 function renderSetup(){
   $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;
   $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;
-  $('#keyBox').hidden=inClaude;$('#claudeNote').hidden=!inClaude;
+  $('#keyBox').hidden=inClaude||!!S.guest;$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;$('#callBox').hidden=inClaude||!!S.guest;
   const box=$('#sLangs');box.innerHTML='';
   LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
   fillModels();showSub();
@@ -1001,6 +1007,25 @@ showInst();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 /* ---------- start ---------- */
 addEventListener('hashchange',()=>{if(location.hash==='#llamar'&&S.ready&&(!sess||sess.ended))ring()});
+/* ---------- invitation links ---------- */
+const enc64=t=>btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/'))));
+$('#invMake').onclick=async()=>{
+  const own=$('#invKey').value.trim(),k=own||S.key;if(!k){toast('Primero conecta una clave.');return}
+  let m=S.model;if(own){try{const ms=await listModels(own);m=ms[0]||''}catch(e){toast(errMsg(e));return}}
+  const link=location.origin+location.pathname.replace(/index\.html$/,'')+'#inv='+enc64(JSON.stringify({k,m}));
+  $('#invOut').hidden=false;$('#invLink').value=link;$('#invWarn').textContent=own?'':'Ojo: este link lleva tu clave personal. Mejor usa una clave de demo aparte.';
+};
+$('#invCopy').onclick=()=>{navigator.clipboard.writeText($('#invLink').value).then(()=>toast('Link copiado.'),()=>{$('#invLink').select();toast('Selecciónalo y cópialo.')})};
+(function acceptInvite(){
+  const h=location.hash;if(!h.startsWith('#inv='))return;
+  try{const d=JSON.parse(unb64u(h.slice(5)));if(!d.k)throw 0;
+    if(d.k!==S.key){S.key=d.k;S.model=d.m||'';S.models=d.m?[d.m]:[];S.liveModels=[];S.guest=true;
+      if(!S.ready)S.goal='Practicar conversación del día a día y del trabajo.';save()}
+    toast('Invitación activada: ya puedes usar Falando.');
+  }catch(e){toast('Ese link de invitación no es válido.')}
+  history.replaceState(null,'',location.pathname); // take the key out of the address bar
+})();
 if(S.ready){renderHome();if(location.hash==='#llamar')ring();else show('home')}else{renderSetup();show('setup')}
 if(!inClaude&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
