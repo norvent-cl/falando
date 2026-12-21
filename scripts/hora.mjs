@@ -8,7 +8,7 @@ const h = part('hour'), m = part('minute'), s = now.getUTCSeconds();
 let espera = null;
 if (process.env.FORCE === '1') espera = 0;
 else if (hours.includes((h + 1) % 24) && m >= 30) espera = Math.max(0, (60 - m) * 60 - s); // corrió antes: espera hasta la hora en punto
-else if (hours.includes(h) && m < 30) espera = 0; // GitHub se atrasó: llama de inmediato
+else if (hours.includes(h) && m < 50) espera = 0; // GitHub se atrasó: llama de inmediato (hasta 50 min tarde)
 console.log(`Hora local ${h}:${String(m).padStart(2, '0')} (${tz}). Horas de llamada: ${hours.join(', ')}. ${espera === null ? 'No toca llamar.' : 'Llamando en ' + espera + ' s.'}`);
 const out = process.env.GITHUB_OUTPUT;
 if (out) appendFileSync(out, `llamar=${espera !== null}\nespera=${espera ?? 0}\n`);
