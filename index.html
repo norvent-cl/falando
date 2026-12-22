@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Falando</title>
-<meta name="claude:search" content="Falando es una app de práctica oral de idiomas con un tutor de IA proactivo que inicia la conversación, recuerda el progreso del alumno y lo guía de nivel. Se habla por micrófono o se escribe; el tutor responde en voz, corrige en español y al final de cada sesión actualiza la ficha del alumno con notas, errores frecuentes, vocabulario y tarea. Es una app web instalable para Android.">
+<title>Charlix</title>
+<meta name="claude:search" content="Charlix es una app de práctica oral de idiomas con un tutor de IA proactivo que inicia la conversación, recuerda el progreso del alumno y lo guía de nivel. Se habla por micrófono o se escribe; el tutor responde en voz, corrige en español y al final de cada sesión actualiza la ficha del alumno con notas, errores frecuentes, vocabulario y tarea. Es una app web instalable para Android.">
 <meta name="theme-color" content="#3b2fd6">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -80,15 +80,17 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
 <section id="setup" hidden>
   <div class="wrap">
     <div class="orb" style="--s:72px"><i></i></div>
-    <h1>Configura Falando</h1>
+    <h1>Configura Charlix</h1>
     <p class="mute">Tu tutor usa estos datos para preparar cada conversación.</p>
     <label class="f">¿Cómo te llamo?<input id="sName" autocomplete="given-name" placeholder="Tu nombre"></label>
+    <div class="f keybox" id="famJoin" style="margin-top:0"><label class="f" style="margin-top:0">¿Tienes un código familiar?<input id="famIn" autocomplete="off" autocapitalize="characters" placeholder="FAM-… o pega el link"></label><button type="button" id="famJoinB">Conectar</button> <small id="famJoinMsg">Si alguien de tu familia te invitó, escríbelo aquí y no necesitas ninguna clave.</small></div>
     <div class="f">Idiomas que quieres practicar<div class="chips" id="sLangs"></div></div>
     <div class="row2">
       <label class="f">Nivel de partida<select id="sLevel"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select><small>B2 = medio alto</small></label>
       <label class="f">Velocidad de voz<select id="sRate"><option value="0.8">Lenta</option><option value="0.95" selected>Clara</option><option value="1.05">Nativa</option></select></label>
     </div>
     <label class="f">Tu meta<textarea id="sGoal" rows="2"></textarea><small>El tutor elige temas y escenarios según esto.</small></label>
+    <label class="f">Área técnica<input id="sField" placeholder="Ej.: medicina, ingeniería civil"><small id="sFieldHint">Si lo dejas vacío, el tutor la detecta solo al conversar.</small></label>
     <label class="f">Temas que te interesan<input id="sInt" placeholder="Ej.: proyectos inmobiliarios, ventas, viajes"></label>
     <div class="row2">
       <label class="f">Llamada 1<input type="time" id="sC1"></label>
@@ -110,7 +112,7 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
       <div id="cOut" hidden><p class="small" style="margin:10px 0 6px">Copia este código y pégalo en GitHub como el secreto <strong>PUSH_SUBSCRIPTION</strong>:</p><textarea id="cSub" rows="4" readonly></textarea><button id="cCopy" style="margin-top:8px">Copiar código</button></div>
     </div>
     <div class="keybox" id="invBox" style="margin-top:16px">
-      <div class="f" style="margin-top:0">Invitar a probar<small>Crea un link para que otra persona use Falando con una clave tuya, sin configurar nada. Recomendado: una clave de demo creada en un proyecto aparte de AI Studio, sin facturación, que puedas borrar al terminar la prueba.</small></div>
+      <div class="f" style="margin-top:0">Invitar a probar<small>Crea un link para que otra persona use Charlix con una clave tuya, sin configurar nada. Recomendado: una clave de demo creada en un proyecto aparte de AI Studio, sin facturación, que puedas borrar al terminar la prueba.</small></div>
       <label class="f" style="margin:8px 0">Clave para invitados<input id="invKey" type="password" autocomplete="off" placeholder="Pega aquí la clave de demo (si la dejas vacía se usa la tuya)"></label>
       <button id="invMake">Crear link de invitación</button>
       <div class="f" style="margin:16px 0 0">Link familiar (con tu servidor)<small>Tus invitados no reciben ninguna clave: usan tu servidor familiar de Google Apps Script.</small></div>
@@ -169,7 +171,7 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
   <div class="wrap">
     <div class="hbar"><label class="langpick">Idioma de hoy<select id="hLangSel" aria-label="Idioma para practicar"></select></label><button id="hSet" aria-label="Configuración">Ajustes</button></div>
     <div class="chips lchips" id="hLangs" style="margin:-4px 0 12px"></div>
-    <div class="card" id="hInst" hidden><h3>Instala Falando en tu pantalla de inicio</h3><p class="small" id="hInstT" style="margin:0 0 10px">Tendrás un ícono propio y se abrirá como app, sin la barra de Chrome.</p><button class="pri" id="hInstB">Instalar ahora</button></div>
+    <div class="card" id="hInst" hidden><h3>Instala Charlix en tu pantalla de inicio</h3><p class="small" id="hInstT" style="margin:0 0 10px">Tendrás un ícono propio y se abrirá como app, sin la barra de Chrome.</p><button class="pri" id="hInstB">Instalar ahora</button></div>
     <div class="card up" id="hUp" hidden></div>
     <button class="acc go" id="hGo">Llamar ahora</button>
     <div class="row2" style="margin:-6px 0 16px"><button id="hPron">Practicar pronunciación</button><button id="hChat">Llamada de prueba</button></div>
@@ -333,6 +335,7 @@ const inClaude=!!(window.claude&&window.claude.use);
 
 const LANGS=[['pt-BR','Portugués (Brasil)','Brazilian Portuguese','Luana'],['en-US','Inglés (EE.UU.)','American English','Jordan'],['pt-PT','Portugués (Portugal)','European Portuguese','Inês'],['en-GB','Inglés (Reino Unido)','British English','Olivia'],['fr-FR','Francés','French','Camille'],['it-IT','Italiano','Italian','Giulia'],['de-DE','Alemán','German','Lena'],['es-ES','Español','Spanish','Lucía'],['ja-JP','Japonés','Japanese','Haruka'],['zh-CN','Chino mandarín','Mandarin Chinese','Mei'],['ko-KR','Coreano','Korean','Jiwoo'],['ru-RU','Ruso','Russian','Anya'],['nl-NL','Neerlandés','Dutch','Sanne'],['sv-SE','Sueco','Swedish','Elsa'],['pl-PL','Polaco','Polish','Zofia'],['tr-TR','Turco','Turkish','Elif'],['ar-SA','Árabe','Arabic','Layla'],['he-IL','Hebreo','Hebrew','Noa'],['hi-IN','Hindi','Hindi','Priya']];
 const LG=c=>{const l=LANGS.find(x=>x[0]===c)||LANGS[0];return{c:l[0],n:l[1],e:l[2],t:l[3]}};
+const LG0=c=>LANGS.some(x=>x[0]===c);
 const SKN={flu:'Fluidez',voc:'Vocabulario',gram:'Gramática'};
 const OBJ={
  A1:['Saludar y presentarte','Decir de dónde eres y a qué te dedicas','Pedir y dar datos básicos (teléfono, correo)','Hablar de tu familia','Pedir algo en un café o una tienda','Decir la hora y las fechas'],
@@ -350,7 +353,7 @@ const nextLv=lv=>LV[Math.min(LV.indexOf(lv)+1,5)];
 
 /* ---------- state ---------- */
 const KEY='falando-v1';
-const DEF={ready:false,name:'',langs:['pt-BR','en-US'],cur:'pt-BR',level0:'B2',goal:'Nivel profesional medio alto: reuniones, presentaciones, negociación, llamadas con clientes y correos de trabajo.',interests:'',key:'',model:'',models:[],calls:['11:00','16:00'],hands:true,reps:2,rate:0.95,profiles:{}};
+const DEF={ready:false,name:'',langs:['pt-BR','en-US'],cur:'pt-BR',level0:'B2',goal:'Nivel profesional medio alto: reuniones, presentaciones, negociación, llamadas con clientes y correos de trabajo.',interests:'',key:'',model:'',models:[],calls:['11:00','16:00'],auto:false,field:'',fieldLock:false,hands:true,reps:2,rate:0.95,profiles:{}};
 let S=DEF;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...DEF,...s}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -444,7 +447,7 @@ function micStart(){
   if(!SR){toast('Este navegador no reconoce voz. Usa Chrome en Android o escribe.');return}
   rec=new SR();rec.lang=S.cur;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
   rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;setMsg((base+' '+t).trim())};
-  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Permite el micrófono para Falando en Chrome.');};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Permite el micrófono para Charlix en tu navegador.');};
   rec.onend=()=>{listening=false;micUI();if(pFallback){pFallback=false;pRecUI(false);const t=$('#msg').value.trim();setMsg('');if(t)evalText(t);else $('#pLive').textContent='No te escuché. Intenta de nuevo.';return}if($('#msg').value.trim()){silent=0;send()}else if(handsOn()&&++silent<3)setTimeout(micStart,250);else{silent=0;armNudge(4000)}};
   try{rec.start();listening=true;micUI()}catch(e){listening=false;micUI()}
 }
@@ -471,9 +474,9 @@ function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speak
 
 /* ---------- setup ---------- */
 function renderSetup(){
-  $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;
+  $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;$('#sField').value=S.fieldLock?S.field:'';$('#sFieldHint').textContent=S.field&&!S.fieldLock?'Detectada: '+S.field+'. Escribe otra para fijarla.':'Si lo dejas vacío, el tutor la detecta solo al conversar.';
   $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;
-  $('#keyBox').hidden=inClaude||!!S.guest;$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
+  $('#keyBox').hidden=inClaude||!!S.guest;$('#famJoin').hidden=inClaude||!!S.proxy;$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
   const box=$('#sLangs');box.innerHTML='';
   LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
   fillModels();showSub();
@@ -490,7 +493,7 @@ $('#sSave').onclick=()=>{
   const langs=[...document.querySelectorAll('#sLangs button[aria-pressed=true]')].map(b=>b.dataset.c);
   if(!langs.length){toast('Elige al menos un idioma.');return}
   S.name=$('#sName').value.trim();S.langs=langs;if(!langs.includes(S.cur))S.cur=langs[0];
-  S.level0=$('#sLevel').value;S.rate=+$('#sRate').value;S.goal=$('#sGoal').value.trim()||DEF.goal;S.interests=$('#sInt').value.trim();
+  S.level0=$('#sLevel').value;S.rate=+$('#sRate').value;S.goal=$('#sGoal').value.trim()||DEF.goal;S.interests=$('#sInt').value.trim();const fd=$('#sField').value.trim();if(fd){S.field=fd;S.fieldLock=true}else S.fieldLock=false;
   S.calls=[$('#sC1').value,$('#sC2').value].filter(Boolean);S.hands=$('#sHands').checked;S.reps=+$('#sReps').value;S.avStyle=$('#sAv').value;S.engine=$('#sEng').value;S.halfDuplex=!$('#sDuplex').checked;
   const k=$('#sKey').value.trim();if(!S.proxy&&k!==S.key){S.key=k;S.model='';S.models=[]}
   if(!inClaude&&!hasAI()){toast('Falta conectar tu clave de Gemini.');return}
@@ -506,11 +509,11 @@ function renderHome(){
   paintAv();
   const L=LG(S.cur),p=prof(S.cur);
   $('#hHi').textContent='Hola'+(S.name?', '+S.name:'');
-  $('#hSub').textContent=L.t+' te espera para practicar '+L.n+'.';
+  $('#hSub').textContent=(S.auto?'Habla en el idioma que quieras: tu tutor lo detecta solo.':L.t+' te espera para practicar '+L.n+'.')+(S.field?' Área: '+S.field+'.':'');
   const sel=$('#hLangSel');sel.innerHTML='';
   const g1=document.createElement('optgroup');g1.label='Tus idiomas';const g2=document.createElement('optgroup');g2.label='Agregar otro idioma';
-  LANGS.forEach(l=>{const o=el('option',null,l[1]);o.value=l[0];(S.langs.includes(l[0])?g1:g2).append(o)});sel.append(g1,g2);sel.value=S.cur;
-  sel.onchange=()=>{const c=sel.value;if(!S.langs.includes(c))S.langs.push(c);S.cur=c;save();renderHome();toast('Ahora practicas '+LG(c).n+' con '+LG(c).t+'.')};
+  LANGS.forEach(l=>{const o=el('option',null,l[1]);o.value=l[0];(S.langs.includes(l[0])?g1:g2).append(o)});const oa=el('option',null,'Detectar solo (idioma, nivel y área)');oa.value='auto';sel.append(oa,g1,g2);sel.value=S.auto?'auto':S.cur;
+  sel.onchange=()=>{const c=sel.value;if(c==='auto'){S.auto=true;save();renderHome();toast('Listo: empieza a hablar y tu tutor detecta el idioma, el nivel y tu área.');return}S.auto=false;if(!S.langs.includes(c))S.langs.push(c);S.cur=c;save();renderHome();toast('Ahora practicas '+LG(c).n+' con '+LG(c).t+'.')};
   const lc=$('#hLangs');lc.innerHTML='';if(S.langs.length>1)S.langs.forEach(c=>{const b=el('button',null,LG(c).n);b.setAttribute('aria-pressed',c===S.cur);b.onclick=()=>{S.cur=c;save();renderHome()};lc.append(b)});
   $('#hLvl').textContent=p.level;$('#hLvlTxt').textContent=LVT[p.level]+' · '+p.sessions.length+(p.sessions.length===1?' sesión':' sesiones');
   const sk=$('#hSk');sk.innerHTML='';Object.keys(SKN).forEach(k=>{const r=el('div','sk');const bar=el('span');const i=el('i');i.style.width=Math.round(p.skills[k])+'%';bar.append(i);r.append(el('span',null,SKN[k]),bar,el('strong',null,String(Math.round(p.skills[k]))));sk.append(r)});
@@ -565,8 +568,18 @@ function baseSys(L,p){
 How you work: you lead the call. Greet by name, connect to what happened last time, introduce the topic, ask ONE question at a time, react to the content of their answers like a real person, follow up, and gently push them just above their level (i+1). Recycle the session's target structures and vocabulary naturally. Use realistic professional situations when the goal is professional, including short role-plays where you play a client or colleague.
 Spoken corrections: when the learner's last line has a real mistake, start your reply with ONE quick, friendly spoken tip in the target language that models the correct form (e.g. "Dica: a gente diz 'a maior dificuldade'."), then continue the conversation. Correct at most the 1-2 most important mistakes per turn; if the line is correct, praise briefly now and then. If the learner says they did not understand, repeat more slowly with simpler words.
 This learner is a Spanish speaker: watch especially for Spanish words slipped into the target language (false friends, words like departamento, cerca, con, la), gender agreement and preposition contractions, and help them replace those.
+${fieldLine()}
+Calibrate continuously: if the learner is clearly above or below ${p.level}, adjust your vocabulary, speed and topics to their real level.
 Style: spoken language, 1-3 short sentences per turn, no lists, no markdown, no emojis. Spoken fields are ONLY in ${L.e}. Explanations for the learner are in natural Chilean Spanish using "tú" (never voseo or Argentine forms).`;
 }
+function fieldLine(){return S.field?`Learner's technical field: ${S.field}. Regularly bring in realistic situations and technical vocabulary from this field (explaining procedures, discussing cases, meetings with colleagues, presenting work), mixed with everyday conversation.`:`The learner's field of study or work is unknown: early in the call, ask naturally what they study or work in, then adapt topics and technical vocabulary to that field.`}
+function autoSys(){
+  const known=S.langs.map(c=>LG(c).e+' (level '+prof(c).level+')').join(', ');
+  return `You are a warm, upbeat and PROACTIVE multilingual speaking coach on a live voice call with ${S.name||'the learner'}, a native Spanish speaker from Chile, who wants to practise speaking a foreign language. You do not know yet which language they will practise today${known?' (languages practised before: '+known+')':''}.
+Open with ONE short line in Chilean Spanish using "tú" (never voseo): greet them by name and ask which language they want to practise today, or tell them they can just start talking in it. From then on speak ONLY that language; use Spanish only for a very short clarification if the learner is completely lost.
+Level: estimate their CEFR level from their first answers and keep adapting: speak just above their real level (i+1).
+${fieldLine()}
+You lead the call: one question at a time, react to what they say like a real person, follow up, use short role-plays. Spoken corrections: when the learner makes a real mistake, give ONE quick friendly tip in the target language that models the correct form, then continue.`}
 function modeRules(){
   if(!sess)return'';
   if(sess.mode==='test')return`\nMODE: PLACEMENT INTERVIEW. This is a friendly level test, not a lesson. Do NOT correct or give tips. Ask exactly one question per turn following the stages you are given, react in one short natural sentence, then ask the next question. Keep your own language clear and at a neutral B1 level so the learner understands.`;
@@ -610,8 +623,10 @@ async function startSession(mode){mode=['test','check'].includes(mode)?mode:'pra
   show('session');stopRing();paintAv();openKb(false);log.innerHTML='';$('#hints').hidden=true;setMsg('');$('#sub').hidden=true;
   clearInterval(clockT);clockT=setInterval(()=>{if(!sess||sess.ended)return;const t=Math.floor((Date.now()-sess.start)/1000);$('#xTime').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},1000);
   $('#xTutor').textContent=L.t;$('#xMeta').textContent=L.n+' · '+p.level;$('#plan').textContent='';
-  sess={mode,hist:[],turns:0,start:Date.now(),scores:[],ended:false,nudged:0,plan:null,stages:mode==='test'?TEST_STAGES:mode==='check'?checkStages(p):null,obj:mode==='practice'?nextObj(p):null};
+  const auto=S.auto&&mode==='practice'&&liveOK();if(S.auto&&mode==='practice'&&!auto)toast('Detectar idioma necesita el motor en vivo; hoy practicas '+L.n+'.');
+  sess={auto,mode,hist:[],turns:0,start:Date.now(),scores:[],ended:false,nudged:0,plan:null,stages:mode==='test'?TEST_STAGES:mode==='check'?checkStages(p):null,obj:mode==='practice'?nextObj(p):null};
   $('#xMeta').textContent=L.n+' · '+(mode==='test'?'Test de nivel':mode==='check'?'Control para '+nextLv(p.level):p.level);
+  if(auto){$('#xTutor').textContent='Tu tutor';$('#xMeta').textContent='Idioma automático'}
   if(liveOK())return startLive(mode,L,p);
   busy=true;setAv('thinking',L.t+' está preparando la sesión…');
   try{
@@ -716,6 +731,12 @@ async function finish(){
   if(!sess||sess.ended)return;sess.ended=true;clearNudge();micStop();
   if(sess.turns<2){sysLine('Sesión muy corta: no la registro en tu progreso.');return}
   busy=true;setAv('thinking','Preparando tu informe…');
+  if(sess.auto&&!sess.lang){
+    try{const d=await ask('You identify languages. Return only JSON.',`Which language did the learner practise in this call (ignore Spanish lines)? Choose one code from: ${LANGS.map(l=>l[0]+' = '+l[2]).join('; ')}.\nCONVERSATION:\n${transcript()}\nReturn ONLY JSON: {"lang":"code or null"}`);
+      const c=String(d.lang||'');if(!LG0(c)){busy=false;setAv('idle','');sysLine('No pude detectar el idioma de esta sesión, así que no la registro.');return}
+      sess.lang=c;if(!S.langs.includes(c))S.langs.push(c);S.cur=c;save();sysLine('Idioma detectado: '+LG(c).n+'.');sess.obj=null}
+    catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar informe');b.onclick=()=>{sess.ended=false;b.remove();finish()};log.append(b);return}
+  }
   const p=prof(S.cur);
   if(sess.mode!=='practice')return assess(p);
   try{
@@ -733,10 +754,12 @@ Return ONLY JSON:
 "homework_es":"one concrete, short task before the next call",
 "focus_es":"what the next session should target",
 "interests":["topics the learner showed interest in"],
+"cefr_estimate":"A1|A2|B1|B2|C1|C2: the learner's real speaking level as shown in this call",
+"field_es":"the learner's field of study or work if it became clear (e.g. medicina, ingeniería civil), in Spanish, else empty string",
 "level_signal":"up" if the learner clearly performed above ${p.level} with few errors, "down" if clearly below, else "stay",
 "objectives_met":[ids from this list that the learner clearly performed well in this call: ${JSON.stringify(objList(p.level))}]}
 At most 4 errors and 6 vocab items.`);
-    busy=false;setAv('idle','');merge(p,r);report(r);
+    busy=false;setAv('idle','');merge(p,r);r.notes=adapt(p,r);report(r);
   }catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar informe');b.onclick=()=>{sess.ended=false;b.remove();finish()};log.append(b)}
 }
 function merge(p,r){
@@ -751,8 +774,19 @@ function merge(p,r){
   if(p.level!=='C2'&&mastered(p)>=5&&avgSk(p)>=75)p.checkReady=true;
   save();
 }
+function adapt(p,r){
+  const n=[];
+  if(!S.fieldLock&&r.field_es&&String(r.field_es).trim()){const f=String(r.field_es).trim();if(f.toLowerCase()!==String(S.field).toLowerCase()){S.field=f;n.push('Área detectada: '+f+'.')}}
+  const est=String(r.cefr_estimate||'');
+  if(!p.assessed&&LV.includes(est)){p.level=est;p.assessed='auto';n.push('Nivel detectado: '+est+' ('+LVT[est]+').')}
+  else{const sg=p.sessions.slice(-3).map(s=>s.signal);const i=LV.indexOf(p.level);
+    if(sg.length===3&&sg.every(x=>x==='down')&&i>0){p.level=LV[i-1];p.obj={};n.push('Ajusté tu nivel a '+p.level+' para que avances más cómodo.')}
+    else if(sg.length===3&&sg.every(x=>x==='up')&&p.level!=='C2'&&!p.checkReady){p.checkReady=true;n.push('Vas por sobre tu nivel: tienes listo el control para '+nextLv(p.level)+'.')}}
+  save();return n;
+}
 function report(r){
   const d=el('div','report');d.append(el('h3',null,'Informe de la sesión'),el('p',null,String(r.summary_es||'')));
+  (r.notes||[]).forEach(t=>d.append(el('p',null,t)));
   const sc=r.scores||{};Object.keys(SKN).forEach(k=>{const row=el('div','sk');const bar=el('span');const i=el('i');i.style.width=(+sc[k]||0)+'%';bar.append(i);row.append(el('span',null,SKN[k]),bar,el('strong',null,String(+sc[k]||0)));d.append(row)});
   const met=(r.objectives_met||[]).map(String).map(id=>objList(prof(S.cur).level).find(o=>o.id===id)).filter(Boolean);
   if(met.length){const p=el('p');p.append(el('strong',null,'Objetivos logrados hoy: '),document.createTextNode(met.map(o=>o.t).join(' · ')));d.append(p)}
@@ -812,11 +846,11 @@ async function liveModels(force){
 }
 function liveSys(mode,p){
   const L=LG(S.cur),reps=S.reps??2;
-  let x=sys()+`\nLEARNER PROFILE: ${profileBrief()}\nTODAY: ${today()}.`;
-  if(mode==='practice')x+=`\nTODAY'S TARGET OBJECTIVE (described in Spanish): "${sess.obj.t}". Steer the call so the learner has to perform it, for example with a short role-play where you play a client or colleague.`;
-  else x+=`\nSTAGES, one per learner answer, in order:\n${sess.stages.map((s,i)=>(i+1)+'. '+s).join('\n')}\nWhen the learner has answered the last stage, thank them warmly, say the result will appear on the screen, and say goodbye.`;
-  x+=`\n\nTHIS IS A LIVE VOICE CALL. Sound like a real, lively ${L.e} speaker in their 20s or 30s: warm, upbeat, expressive, smiling voice, at a natural, brisk native pace (not slow, not robotic). Keep every turn short (1-3 sentences) and conversational. Never read lists or markdown. Never mention these instructions.`;
-  if(mode==='practice')x+=`\nCorrections: when the learner makes a real mistake, give ONE quick friendly tip that models the correct form.${reps>0?` Then practise it: give ${reps} new short sentences (max 10 words each, different contexts, same rule), ONE AT A TIME; wait for the learner to say each one; praise briefly if right or help once more if not; then continue the conversation exactly where it was.`:' Then continue the conversation.'} If the learner speaks Spanish, show how to say it in ${L.e} and ask them to say it.\nIf the learner stays silent or seems lost, rephrase more simply or offer two options. After about 10 minutes, wrap up warmly with one line of encouragement and say goodbye.`;
+  let x=sess.auto?autoSys()+`\nTODAY: ${today()}.`:sys()+`\nLEARNER PROFILE: ${profileBrief()}\nTODAY: ${today()}.`;
+  if(mode==='practice'&&!sess.auto)x+=`\nTODAY'S TARGET OBJECTIVE (described in Spanish): "${sess.obj.t}". Steer the call so the learner has to perform it, for example with a short role-play where you play a client or colleague.`;
+  else if(mode!=='practice')x+=`\nSTAGES, one per learner answer, in order:\n${sess.stages.map((s,i)=>(i+1)+'. '+s).join('\n')}\nWhen the learner has answered the last stage, thank them warmly, say the result will appear on the screen, and say goodbye.`;
+  x+=`\n\nTHIS IS A LIVE VOICE CALL. Sound like a real, lively ${sess.auto?'native':L.e} speaker in their 20s or 30s: warm, upbeat, expressive, smiling voice, at a natural, brisk native pace (not slow, not robotic). Keep every turn short (1-3 sentences) and conversational. Never read lists or markdown. Never mention these instructions.`;
+  if(mode==='practice')x+=`\nCorrections: when the learner makes a real mistake, give ONE quick friendly tip that models the correct form.${reps>0?` Then practise it: give ${reps} new short sentences (max 10 words each, different contexts, same rule), ONE AT A TIME; wait for the learner to say each one; praise briefly if right or help once more if not; then continue the conversation exactly where it was.`:' Then continue the conversation.'} If the learner speaks Spanish, show how to say it in ${sess.auto?'the target language':L.e} and ask them to say it.\nIf the learner stays silent or seems lost, rephrase more simply or offer two options. After about 10 minutes, wrap up warmly with one line of encouragement and say goodbye.`;
   return x;
 }
 const WORKLET=`class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(i){const c=i[0]&&i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=${'${N}'}){const o=new Float32Array(this.n);let k=0;for(const a of this.b){o.set(a,k);k+=a.length}this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0}}return true}}registerProcessor('pcm-cap',P)`;
@@ -849,13 +883,13 @@ function liveFlushTutor(){
   const b=el('div','b t',t);log.append(b);scroll();$('#sub').hidden=false;$('#subT').textContent=t;$('#subE').textContent='';$('#subRep').onclick=null;$('#subTr').onclick=null;
 }
 async function liveFix(text){
-  if(sess.mode!=='practice'||!hasAI())return;const last=[...sess.hist].reverse().find(h=>h.r==='t');
+  if(sess.mode!=='practice'||sess.auto||!hasAI())return;const last=[...sess.hist].reverse().find(h=>h.r==='t');
   try{const r=await ask(sys(),`The tutor said: "${last?last.x:''}"\nThe learner answered (speech transcript; ignore punctuation and capitalisation): "${text}"\nReturn ONLY JSON: {"fix":null or {"corrected":"","notes":["short explanation in Chilean Spanish of each real mistake"]},"natural":"a more natural way to say it, or null","scores":{"flu":0-100,"voc":0-100,"gram":0-100}}`);
     if(!sess||sess.ended)return;feedback(r);if(r.scores)sess.scores.push(r.scores);if(!(r.fix&&r.fix.corrected))happy()}catch(e){}
 }
 async function startLive(mode,L,p){
   busy=true;$('#state').textContent='Conectando…';$('#av').dataset.s='thinking';
-  $('#plan').textContent=mode==='practice'?'Objetivo: '+sess.obj.t:(mode==='test'?'Test de nivel':'Control de nivel')+' · pregunta 1 de '+sess.stages.length;
+  $('#plan').textContent=sess.auto?'Habla en el idioma que quieras practicar':mode==='practice'?'Objetivo: '+sess.obj.t:(mode==='test'?'Test de nivel':'Control de nivel')+' · pregunta 1 de '+sess.stages.length;
   let models;try{models=await liveModels()}catch(e){models=[]}
   if(!models.length)return liveFallback('Tu clave no tiene modelos de voz en vivo disponibles.');
   live={mi:0,models,srcs:[],nextT:0,uIn:'',mOut:'',muted:false,got:false,mode};
@@ -869,7 +903,7 @@ async function startLive(mode,L,p){
     live.node.port.onmessage=e=>{const L2=live;if(!L2||!L2.ws||L2.ws.readyState!==1||L2.muted)return;
       if(S.halfDuplex!==false&&(liveTalking()||(L2.out.currentTime<L2.nextT+.25)))return; // don't send the tutor's own voice back on speakerphone
       L2.ws.send(JSON.stringify({realtimeInput:{audio:{data:toPCM16b64(e.data,rate),mimeType:'audio/pcm;rate=16000'}}}))};
-  }catch(e){liveStop();return liveFallback('No pude usar el micrófono: permite el micrófono para Falando en Chrome.')}
+  }catch(e){liveStop();return liveFallback('No pude usar el micrófono: permite el micrófono para Charlix en tu navegador.')}
   liveConnect();
   liveLoop();
 }
@@ -952,7 +986,7 @@ $('#pRec').onclick=async()=>{
   if(!pCur||pBusy)return;stopSpeak();
   if(canRecord){
     if(pRecr&&pRecr.state==='recording'){pStop();return}
-    try{pStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('Permite el micrófono para Falando.');return}
+    try{pStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('Permite el micrófono para Charlix.');return}
     const chunks=[];pRecr=new MediaRecorder(pStream);pRecr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     pRecr.onstop=()=>{pStream.getTracks().forEach(t=>t.stop());if(pRecr._cancel)return;pBlob=new Blob(chunks,{type:pRecr.mimeType||'audio/webm'});evalAudio(pBlob)};
     pRecr.start();pRecUI(true);$('#pLive').textContent='Grabando… di la frase y pulsa Detener';clearTimeout(pTimer);pTimer=setTimeout(()=>pStop(),15000);return}
@@ -1016,9 +1050,10 @@ $('#cCopy').onclick=()=>{navigator.clipboard.writeText($('#cSub').value).then(()
 /* ---------- install to home screen ---------- */
 let instEvt=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;showInst()});
-addEventListener('appinstalled',()=>{instEvt=null;$('#hInst').hidden=true;toast('¡Listo! Falando quedó en tu pantalla de inicio.')});
+addEventListener('appinstalled',()=>{instEvt=null;$('#hInst').hidden=true;toast('¡Listo! Charlix quedó en tu pantalla de inicio.')});
 function showInst(){$('#hInst').hidden=inClaude||standalone();$('#hInstB').textContent=instEvt?'Instalar ahora':'Cómo instalar';}
-$('#hInstB').onclick=async()=>{if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;showInst()}else $('#hInstT').textContent='En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal» o «Instalar aplicación». Luego abre Falando desde su ícono.'};
+$('#hInstB').onclick=async()=>{if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;showInst()}else $('#hInstT').textContent=isIOS()?'En Safari toca Compartir (el cuadrado con la flecha) y elige «Agregar a inicio». Luego abre Charlix desde su ícono.':'En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal» o «Instalar aplicación». Luego abre Charlix desde su ícono.'};
+function isIOS(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
 showInst();
 /* keep the learning profile from being cleared under storage pressure */
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -1041,10 +1076,20 @@ $('#famMake').onclick=async()=>{
   $('#invOut').hidden=false;$('#invLink').value=location.origin+location.pathname.replace(/index\.html$/,'')+'#fam='+enc64(JSON.stringify({u,c}));$('#invWarn').textContent='';toast('Servidor familiar comprobado.');
 };
 $('#invCopy').onclick=()=>{navigator.clipboard.writeText($('#invLink').value).then(()=>toast('Link copiado.'),()=>{$('#invLink').select();toast('Selecciónalo y cópialo.')})};
+const FAM_URL='https://script.google.com/macros/s/AKfycbxReUa1M9V24br8y46_ju2m__psGIWio_DPPzEU5dJQKiYnXfhMS9-JcRc4JpTxeLJmMw/exec';
+function joinFamily(d){S.proxy={u:d.u,c:d.c};S.key='';S.model='';S.models=[];S.liveModels=[];S.guest=true;if(!S.ready)S.goal='Practicar conversación del día a día y del trabajo.';save()}
+$('#famJoinB').onclick=async()=>{const v=$('#famIn').value.trim(),m=$('#famJoinMsg');let d=null;
+  try{if(v.includes('#fam='))d=JSON.parse(unb64u(v.split('#fam=')[1].trim()));else if(/^FAM-[A-Z0-9]+$/i.test(v))d={u:FAM_URL,c:v.toUpperCase()}}catch(e){}
+  if(!d||!d.u||!d.c){m.textContent='Ese código no es válido. Revisa que empiece con FAM-.';return}
+  m.textContent='Conectando…';
+  try{const r=await fetch(d.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:d.c,action:'models'})});const j=await r.json();if(j.status!==200)throw new Error((j.body&&j.body.error&&j.body.error.message)||'error');
+    joinFamily(d);renderSetup();toast('¡Listo! Quedaste conectado al servidor familiar.')}
+  catch(e){m.textContent='No pude conectar: '+(e.message==='Código familiar inválido'?'el código no es correcto.':'revisa tu internet e intenta de nuevo.')}
+};
 (function acceptFamily(){
   const h=location.hash;if(!h.startsWith('#fam='))return;
   try{const d=JSON.parse(unb64u(h.slice(5)));if(!d.u||!d.c)throw 0;
-    S.proxy={u:d.u,c:d.c};S.key='';S.model='';S.models=[];S.liveModels=[];S.guest=true;if(!S.ready)S.goal='Practicar conversación del día a día y del trabajo.';save();
+    joinFamily(d);
     toast('¡Listo! Quedaste conectado al servidor familiar.');
   }catch(e){toast('Ese link familiar no es válido.')}
   history.replaceState(null,'',location.pathname);
@@ -1054,7 +1099,7 @@ $('#invCopy').onclick=()=>{navigator.clipboard.writeText($('#invLink').value).th
   try{const d=JSON.parse(unb64u(h.slice(5)));if(!d.k)throw 0;
     if(d.k!==S.key){S.proxy=null;S.key=d.k;S.model=d.m||'';S.models=d.m?[d.m]:[];S.liveModels=[];S.guest=true;
       if(!S.ready)S.goal='Practicar conversación del día a día y del trabajo.';save()}
-    toast('Invitación activada: ya puedes usar Falando.');
+    toast('Invitación activada: ya puedes usar Charlix.');
   }catch(e){toast('Ese link de invitación no es válido.')}
   history.replaceState(null,'',location.pathname); // take the key out of the address bar
 })();

@@ -1,4 +1,4 @@
-const CACHE = 'falando-v9';
+const CACHE = 'falando-v12';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',...['pt-BR','en-US','pt-PT','en-GB'].flatMap(k=>['rest','smile','a','o'].map(m=>`./avatars/${k}-${m}.svg`))];
 
 self.addEventListener('install', e => {
@@ -32,7 +32,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
   e.waitUntil(self.registration.showNotification(d.title || 'Tu tutora te está llamando', {
-    body: d.body || 'Toca para contestar y practicar · Falando',
+    body: d.body || 'Toca para contestar y practicar · Charlix',
     icon: 'icon-192.png',
     badge: 'icon-192.png',
     tag: 'falando-llamada',

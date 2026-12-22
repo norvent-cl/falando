@@ -1,4 +1,4 @@
-# Falando
+# Charlix
 
 Tu tutor de idiomas con IA: conversa contigo, te corrige, mide tu nivel, evalúa tu pronunciación y te llama a las 11:00 y 16:00.
 
@@ -30,7 +30,7 @@ Entra a **github.com** y crea una cuenta gratuita (si ya tienes, inicia sesión)
 ## 5. Instálala en tu Android
 1. Abre esa dirección en **Chrome** en el teléfono.
 2. Menú **⋮ → Instalar app** (o *Agregar a pantalla principal*).
-3. Abre Falando desde el ícono.
+3. Abre Charlix desde el ícono.
 
 ## 6. Conecta Gemini
 1. Primera vez: completa tus datos.
