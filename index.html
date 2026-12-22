@@ -83,7 +83,7 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
     <h1>Configura Charlix</h1>
     <p class="mute">Tu tutor usa estos datos para preparar cada conversación.</p>
     <label class="f">¿Cómo te llamo?<input id="sName" autocomplete="given-name" placeholder="Tu nombre"></label>
-    <div class="f keybox" id="famJoin" style="margin-top:0"><label class="f" style="margin-top:0">¿Te llegó una tarjeta de Charlix? Escribe tu nombre<input id="famIn" autocomplete="off" autocapitalize="words" placeholder="Tu nombre, como sale en la tarjeta"></label><button type="button" id="famJoinB">Entrar</button> <small id="famJoinMsg">Es el nombre de tu tarjeta de Navidad. Queda guardado solo en este teléfono.</small></div>
+    <div class="f keybox" id="famJoin" style="margin-top:0"><label class="f" style="margin-top:0">¿Te llegó una tarjeta de Charlix? Escribe tu clave personal<input id="famIn" autocomplete="off" autocapitalize="words" placeholder="¿Adivinaste cuál es?"></label><button type="button" id="famJoinB">Entrar</button> <small id="famJoinMsg">Pista: tu tarjeta de Navidad no la dice, ¡tienes que adivinarla! Queda guardada solo en este teléfono.</small></div>
     <div class="f">Idiomas que quieres practicar<div class="chips" id="sLangs"></div></div>
     <div class="row2">
       <label class="f">Nivel de partida<select id="sLevel"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select><small>B2 = medio alto</small></label>
@@ -498,7 +498,7 @@ $('#sSave').onclick=()=>{
   S.level0=$('#sLevel').value;S.rate=+$('#sRate').value;S.goal=$('#sGoal').value.trim()||DEF.goal;S.interests=$('#sInt').value.trim();const fd=$('#sField').value.trim();if(fd){S.field=fd;S.fieldLock=true}else S.fieldLock=false;
   S.calls=[$('#sC1').value,$('#sC2').value].filter(Boolean);S.hands=$('#sHands').checked;S.reps=+$('#sReps').value;S.avStyle=$('#sAv').value;S.engine=$('#sEng').value;S.halfDuplex=!$('#sDuplex').checked;
   const k=$('#sKey').value.trim();if(!S.proxy&&k!==S.key){S.key=k;S.model='';S.models=[]}
-  if(!inClaude&&!hasAI()){toast(S.guest||S.proxy?'Primero escribe tu nombre de la tarjeta.':'Falta conectar tu clave de Gemini.');return}
+  if(!inClaude&&!hasAI()){toast(S.guest||S.proxy?'Primero escribe tu clave personal.':'Falta conectar tu clave de Gemini.');return}
   S.ready=true;save();renderHome();show('home');
 };
 $('#bkCopy').onclick=()=>{const t=JSON.stringify({...S,key:''});navigator.clipboard.writeText(t).then(()=>toast('Respaldo copiado (sin tu clave).'),()=>{$('#bkText').value=t;toast('Cópialo desde el cuadro de texto.')})};
@@ -620,7 +620,7 @@ async function nudge(){
 const TEST_STAGES=['Introduce yourself: your name, where you live and what you do for work (A2).','Describe a typical working day and your routine (A2-B1).','Tell about a past experience with a client or a problem at work and how it ended (B1).','Hypothetical: what would you do if a big client cancelled a deal at the last minute? (B2)','Give and defend your opinion on a professional topic in your field, then respond to a counter-argument (B2-C1).','Abstract and nuanced: how will technology change your industry in ten years, and how should professionals prepare? (C1)'];
 function checkStages(p){const nx=nextLv(p.level);return objList(nx).slice(0,4).map(o=>'Task testing this '+nx+' can-do (described in Spanish): '+o.t)}
 async function startSession(mode){mode=['test','check'].includes(mode)?mode:'practice';
-  if(!inClaude&&!hasAI()){renderSetup();show('setup');toast(S.guest||S.proxy?'Primero escribe tu nombre de la tarjeta.':'Primero conecta tu clave de Gemini.');return}
+  if(!inClaude&&!hasAI()){renderSetup();show('setup');toast(S.guest||S.proxy?'Primero escribe tu clave personal.':'Primero conecta tu clave de Gemini.');return}
   const L=LG(S.cur),p=prof(S.cur);
   show('session');stopRing();paintAv();openKb(false);log.innerHTML='';$('#hints').hidden=true;setMsg('');$('#sub').hidden=true;
   clearInterval(clockT);clockT=setInterval(()=>{if(!sess||sess.ended)return;const t=Math.floor((Date.now()-sess.start)/1000);$('#xTime').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},1000);
@@ -961,7 +961,7 @@ async function askAudio(system,prompt,blob){
 }
 const pSys=()=>`You are an expert ${LG(S.cur).e} pronunciation coach for native Spanish speakers from Chile. You know exactly which sounds are hard for them in ${LG(S.cur).e}. Explanations in natural Chilean Spanish with "tú", short and concrete (mouth, tongue, lips, stress).`;
 function openPron(){
-  if(!inClaude&&!hasAI()){renderSetup();show('setup');toast(S.guest||S.proxy?'Primero escribe tu nombre de la tarjeta.':'Primero conecta tu clave de Gemini.');return}
+  if(!inClaude&&!hasAI()){renderSetup();show('setup');toast(S.guest||S.proxy?'Primero escribe tu clave personal.':'Primero conecta tu clave de Gemini.');return}
   const L=LG(S.cur),p=prof(S.cur);$('#pMeta').textContent=L.n+' · '+p.level;show('pron');
   $('#pHow').textContent=canRecord?'Gemini escucha tu grabación y evalúa cada palabra y cada sonido.':inClaude?'En esta vista de prueba se evalúa lo que el reconocimiento de voz entendió. En tu Android, Gemini escuchará la grabación real.':'Este navegador no permite grabar audio: se evaluará lo que el reconocimiento de voz entienda.';
   if(!pCur)newPhrase();
@@ -1082,21 +1082,21 @@ const FAM_URL='https://script.google.com/macros/s/AKfycbxReUa1M9V24br8y46_ju2m__
 const FAM_CODE='FAM-2MC1QPDBLV';
 function joinFamily(d){S.proxy={u:d.u,c:d.c,n:d.n||''};S.key='';S.model='';S.models=[];S.liveModels=[];S.guest=true;if(!S.ready){S.goal='Practicar conversación del día a día y del trabajo.';S.auto=true}save()}
 $('#famJoinB').onclick=async()=>{const v=$('#famIn').value.trim(),m=$('#famJoinMsg');
-  if(!v){m.textContent='Escribe el nombre que sale en tu tarjeta.';return}
+  if(!v){m.textContent='Escribe tu clave personal.';return}
   let d=null;try{if(v.includes('#fam='))d=JSON.parse(unb64u(v.split('#fam=')[1].trim()))}catch(e){}
-  if(d){if(!d.u||!d.c){m.textContent='Ese link no es válido.';return}joinFamily(d);m.textContent='Link aceptado. Ahora escribe tu nombre.';$('#famIn').value='';return}
+  if(d){if(!d.u||!d.c){m.textContent='Ese link no es válido.';return}joinFamily(d);m.textContent='Link aceptado. Ahora escribe tu clave personal.';$('#famIn').value='';return}
   const base=(S.proxy&&S.proxy.u)?S.proxy:{u:FAM_URL,c:FAM_CODE};
   m.textContent='Abriendo tu regalo…';
   try{const r=await fetch(base.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:base.c,name:v,dev:devId(),action:'claim'})});const j=await r.json();
     if(j.status!==200)throw new Error((j.body&&j.body.error&&j.body.error.message)||'error');
     const n=String(j.body.name||v);joinFamily({u:base.u,c:base.c,n});if(!S.name)S.name=n;save();renderSetup();toast('¡Hola, '+n+'! Quedaste conectado en este teléfono.')}
-  catch(e){m.textContent=/lista|otro teléfono|Código/.test(e.message||'')?(e.message.replace('Esa clave secreta','Ese nombre')+'.'):'No pude conectar: revisa tu internet e intenta de nuevo.'}
+  catch(e){m.textContent=/lista|otro teléfono|Código/.test(e.message||'')?((/lista/.test(e.message)?'¡Uy, esa no es! Intenta otra vez.':e.message.replace('Esa clave secreta','Esa clave')+'.')):'No pude conectar: revisa tu internet e intenta de nuevo.'}
 };
 (function acceptFamily(){
   const h=location.hash;if(!h.startsWith('#fam='))return;
   try{const d=JSON.parse(unb64u(h.slice(5)));if(!d.u||!d.c)throw 0;
     joinFamily(d);
-    toast('¡Bienvenido! Ahora escribe tu nombre.');
+    toast('¡Bienvenido! Ahora escribe tu clave personal.');
   }catch(e){toast('Ese link familiar no es válido.')}
   history.replaceState(null,'',location.pathname);
 })();
