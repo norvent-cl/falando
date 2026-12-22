@@ -2,7 +2,6 @@
   "name": "Charlix",
   "short_name": "Charlix",
   "description": "Tu tutor de idiomas con IA que conversa contigo y te guía de nivel.",
-  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

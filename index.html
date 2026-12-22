@@ -83,7 +83,7 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
     <h1>Configura Charlix</h1>
     <p class="mute">Tu tutor usa estos datos para preparar cada conversación.</p>
     <label class="f">¿Cómo te llamo?<input id="sName" autocomplete="given-name" placeholder="Tu nombre"></label>
-    <div class="f keybox" id="famJoin" style="margin-top:0"><label class="f" style="margin-top:0">¿Te llegó una tarjeta de Charlix? Escribe tu clave personal<input id="famIn" autocomplete="off" autocapitalize="words" placeholder="¿Adivinaste cuál es?"></label><button type="button" id="famJoinB">Entrar</button> <small id="famJoinMsg">Pista: tu tarjeta de Navidad no la dice, ¡tienes que adivinarla! Queda guardada solo en este teléfono.</small></div>
+    <div class="f keybox" id="famJoin" style="margin-top:0"><div style="font-weight:600;margin-bottom:6px">¿Te llegó una tarjeta de Charlix?</div><label class="f" style="margin-top:0">Tu nombre<input id="famWho" autocomplete="off" autocapitalize="words" placeholder="Como sale en tu tarjeta"></label><label class="f">Tu clave personal<input id="famIn" autocomplete="off" autocapitalize="words" placeholder="¿Adivinaste cuál es?"></label><button type="button" id="famJoinB">Entrar</button> <small id="famJoinMsg">Primero abre Charlix con el código QR de tu tarjeta. La clave no sale en la tarjeta: ¡tienes que adivinarla!</small></div>
     <div class="f">Idiomas que quieres practicar<div class="chips" id="sLangs"></div></div>
     <div class="row2">
       <label class="f">Nivel de partida<select id="sLevel"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select><small>B2 = medio alto</small></label>
@@ -377,9 +377,9 @@ if(inClaude){
 const G='https://generativelanguage.googleapis.com/v1beta/';
 function parseJSON(t){try{return JSON.parse(t)}catch(e){const m=String(t).match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw{code:'parse'}}}
 /* Gemini requests: with your own key, or through the family server (the key never reaches the phone) */
-const hasAI=()=>!!(S.key||(S.proxy&&S.proxy.n));
+const hasAI=()=>!!(S.key||(S.proxy&&S.proxy.n&&S.proxy.k));
 function devId(){if(!S.dev){const a=new Uint8Array(16);crypto.getRandomValues(a);S.dev=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');save()}return S.dev}
-const famBody=o=>JSON.stringify({code:S.proxy.c,name:S.proxy.n,dev:devId(),...o});
+const famBody=o=>JSON.stringify({code:S.proxy.c,who:S.proxy.n,key:S.proxy.k,qr:S.qr,dev:devId(),...o});
 async function gem(path,body){
   if(S.proxy){
     const model=body?decodeURIComponent(path.slice(7).split(':')[0]):undefined;
@@ -1081,24 +1081,26 @@ $('#invCopy').onclick=()=>{navigator.clipboard.writeText($('#invLink').value).th
 const FAM_URL='https://script.google.com/macros/s/AKfycbxReUa1M9V24br8y46_ju2m__psGIWio_DPPzEU5dJQKiYnXfhMS9-JcRc4JpTxeLJmMw/exec';
 const FAM_CODE='FAM-2MC1QPDBLV';
 function joinFamily(d){S.proxy={u:d.u,c:d.c,n:d.n||''};S.key='';S.model='';S.models=[];S.liveModels=[];S.guest=true;if(!S.ready){S.goal='Practicar conversación del día a día y del trabajo.';S.auto=true}save()}
-$('#famJoinB').onclick=async()=>{const v=$('#famIn').value.trim(),m=$('#famJoinMsg');
-  if(!v){m.textContent='Escribe tu clave personal.';return}
-  let d=null;try{if(v.includes('#fam='))d=JSON.parse(unb64u(v.split('#fam=')[1].trim()))}catch(e){}
-  if(d){if(!d.u||!d.c){m.textContent='Ese link no es válido.';return}joinFamily(d);m.textContent='Link aceptado. Ahora escribe tu clave personal.';$('#famIn').value='';return}
+$('#famJoinB').onclick=async()=>{const who=$('#famWho').value.trim(),v=$('#famIn').value.trim(),m=$('#famJoinMsg');
+  if(!who||!v){m.textContent='Escribe tu nombre y tu clave personal.';return}
+  if(!S.qr){m.textContent='Abre Charlix con el código QR de tu tarjeta y vuelve a intentarlo.';return}
   const base=(S.proxy&&S.proxy.u)?S.proxy:{u:FAM_URL,c:FAM_CODE};
   m.textContent='Abriendo tu regalo…';
-  try{const r=await fetch(base.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:base.c,name:v,dev:devId(),action:'claim'})});const j=await r.json();
+  try{const r=await fetch(base.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:base.c,who,key:v,qr:S.qr,dev:devId(),action:'claim'})});const j=await r.json();
     if(j.status!==200)throw new Error((j.body&&j.body.error&&j.body.error.message)||'error');
-    const n=String(j.body.name||v);joinFamily({u:base.u,c:base.c,n});if(!S.name)S.name=n;save();renderSetup();toast('¡Hola, '+n+'! Quedaste conectado en este teléfono.')}
-  catch(e){m.textContent=/lista|otro teléfono|Código/.test(e.message||'')?((/lista/.test(e.message)?'¡Uy, esa no es! Intenta otra vez.':e.message.replace('Esa clave secreta','Esa clave')+'.')):'No pude conectar: revisa tu internet e intenta de nuevo.'}
+    const n=String(j.body.name||who);joinFamily({u:base.u,c:base.c,n});S.proxy.k=v;S.name=n;save();renderSetup();toast('¡Hola, '+n+'! Quedaste conectado en este teléfono.')}
+  catch(e){const t=e.message||'';m.textContent=/lista|clave no es|QR|otro teléfono|Teléfono|Código/.test(t)?t+(/[!.]$/.test(t)?'':'.'):'No pude conectar: revisa tu internet e intenta de nuevo.'}
 };
+/* personal QR: ?q=<name> identifies whose card opened the app (kept in the URL so an iPhone home-screen icon keeps it) */
+(function(){try{const q=new URLSearchParams(location.search).get('q');if(q){S.qr=unb64u(q);save()}}catch(e){}})();
+if(S.proxy&&S.proxy.n&&!S.proxy.k){S.proxy.n='';save()}
 (function acceptFamily(){
   const h=location.hash;if(!h.startsWith('#fam='))return;
   try{const d=JSON.parse(unb64u(h.slice(5)));if(!d.u||!d.c)throw 0;
     joinFamily(d);
     toast('¡Bienvenido! Ahora escribe tu clave personal.');
   }catch(e){toast('Ese link familiar no es válido.')}
-  history.replaceState(null,'',location.pathname);
+  history.replaceState(null,'',location.pathname+location.search);
 })();
 (function acceptInvite(){
   const h=location.hash;if(!h.startsWith('#inv='))return;
@@ -1107,7 +1109,7 @@ $('#famJoinB').onclick=async()=>{const v=$('#famIn').value.trim(),m=$('#famJoinM
       if(!S.ready)S.goal='Practicar conversación del día a día y del trabajo.';save()}
     toast('Invitación activada: ya puedes usar Charlix.');
   }catch(e){toast('Ese link de invitación no es válido.')}
-  history.replaceState(null,'',location.pathname); // take the key out of the address bar
+  history.replaceState(null,'',location.pathname+location.search); // take the key out of the address bar
 })();
 if(S.ready){renderHome();if(location.hash==='#llamar')ring();else show('home')}else{renderSetup();show('setup')}
 if(!inClaude&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
