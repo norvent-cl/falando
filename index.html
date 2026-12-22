@@ -612,6 +612,7 @@ function tutorBubble(text,es){
   a.append(p,t);b.append(e,a);log.append(b);scroll();
 }
 function scroll(){log.scrollTop=log.scrollHeight}
+function retryLine(e,text){const u=[...log.querySelectorAll('.b.u')].pop();if(u)u.remove();sysLine(errMsg(e)+' Tu respuesta quedó guardada.');setMsg(text);const b=el('button','pri','Reintentar');b.onclick=()=>{b.remove();if(!$('#msg').value.trim())setMsg(text);send()};log.append(b);scroll()}
 function sysLine(m){log.append(el('div','sys',m));scroll()}
 async function tutorSay(text,es){
   sess.hist.push({r:'t',x:text});tutorBubble(text,es);
@@ -688,7 +689,7 @@ Return ONLY JSON:
     if((S.reps??2)>0&&dl.length&&r.next&&!r.end){sess.drill={list:dl,i:0,t:dl[0],left:dl.length,tries:0,next:String(r.next),next_es:String(r.next_es||''),n:dl.length};drillUI()}
     await tutorSay(String(r.reply||''),String(r.reply_es||''));
     if(r.end)finish();
-  }catch(e){busy=false;setAv('idle','');sess.hist.pop();sess.turns--;sysLine(errMsg(e));setMsg(text)}
+  }catch(e){busy=false;setAv('idle','');sess.hist.pop();sess.turns--;retryLine(e,text)}
 }
 /* ---------- repetition drills ---------- */
 const DRL={pt:['Muito bem! Agora esta:','Perfeito!','Quase! Escuta:'],en:['Well done! Now this one:','Perfect!','Almost! Listen:'],es:['¡Bien! Ahora esta:','¡Perfecto!','¡Casi! Escucha:'],fr:['Très bien ! Maintenant celle-ci :','Parfait !','Presque ! Écoute :'],it:['Bene! Adesso questa:','Perfetto!','Quasi! Ascolta:'],de:['Gut! Jetzt diesen:','Perfekt!','Fast! Hör zu:']};
@@ -721,7 +722,7 @@ Return ONLY JSON: {"reply":"...","reply_es":"Spanish translation","end":${done},
     $('#plan').textContent=(sess.mode==='test'?'Test de nivel':'Control de nivel')+' · '+(done?'terminado':'pregunta '+Math.min(sess.turns+1,n)+' de '+n);
     await tutorSay(String(r.reply||''),String(r.reply_es||''));
     if(done||r.end)finish();
-  }catch(e){busy=false;setAv('idle','');sess.hist.pop();sess.turns--;sysLine(errMsg(e));setMsg($('#msg').value||'')}
+  }catch(e){busy=false;setAv('idle','');const t=(sess.hist.pop()||{}).x||'';sess.turns--;retryLine(e,t)}
 }
 function feedback(r){
   const f=el('div','fix');const c=r.fix;
