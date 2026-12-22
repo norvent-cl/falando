@@ -174,14 +174,14 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
     <div class="card" id="hInst" hidden><h3>Instala Charlix en tu pantalla de inicio</h3><p class="small" id="hInstT" style="margin:0 0 10px">Tendrás un ícono propio y se abrirá como app, sin la barra de Chrome.</p><button class="pri" id="hInstB">Instalar ahora</button></div>
     <div class="card up" id="hUp" hidden></div>
     <button class="acc go" id="hGo">Llamar ahora</button>
-    <div class="row2" style="margin:-6px 0 16px"><button id="hPron">Practicar pronunciación</button><button id="hChat">Llamada de prueba</button></div>
+    <div class="card" style="margin-top:-4px"><h3 style="margin-bottom:8px">¿De qué conversamos hoy?</h3><div class="chips" id="hFocus"></div><p class="small mute" style="margin:8px 0 0">Durante la llamada también puedes pedirle a tu tutor, hablando, que cambie de tema, vaya más lento, te corrija más o menos, o haga un juego de roles.</p></div>
+    <div class="row2" style="margin:0 0 16px"><button id="hChat">Llamada de prueba</button></div>
     <div class="card">
       <div class="lvl"><b id="hLvl">B2</b><span class="mute" id="hLvlTxt"></span></div>
       <div id="hSk"></div>
       <div class="trend" id="hTr" hidden><span class="small mute">Evolución (promedio por sesión)</span><div id="hTrB"></div></div>
-      <div class="sk" id="hPr"><span>Pronunciación</span><span><i id="hPrI"></i></span><strong id="hPrV">—</strong></div>
     </div>
-    <div class="card"><h3>Tu ruta en <span id="hRL"></span> → <span id="hRN"></span></h3><p class="small mute" style="margin:-4px 0 10px" id="hRS"></p><ul class="route" id="hObj"></ul><button id="hTestB" style="margin-top:10px">Hacer el test de nivel</button></div>
+    <div class="card"><h3>Tu ruta en <span id="hRL"></span> → <span id="hRN"></span></h3><p class="small mute" style="margin:-4px 0 10px" id="hRS"></p><ul class="route" id="hObj"></ul></div>
     <div class="card" id="hLast" hidden><h3>Tu última sesión</h3><p id="hSum" style="margin:0 0 10px"></p><p style="margin:0"><strong>Tarea:</strong> <span id="hHw"></span></p><p style="margin:6px 0 0"><strong>Próximo foco:</strong> <span id="hFoc"></span></p></div>
     <div class="card" id="hErrC" hidden><h3>Errores que estás corrigiendo</h3><ul class="list" id="hErr"></ul></div>
     <div class="card" id="hVocC" hidden><h3>Vocabulario nuevo · <span id="hVocN"></span></h3><ul class="list" id="hVoc"></ul></div>
@@ -395,7 +395,7 @@ async function gem0(path,body,signal){
   const r=await fetch(G+path,body?{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify(body),signal}:{headers:{'x-goog-api-key':S.key},signal});
   let j={};try{j=await r.json()}catch(e){}return{status:r.status,json:j};
 }
-function gemCheck(x){if(x.status===429)throw{code:'rate_limited'};if(!(x.status>=200&&x.status<300))throw{code:'http',status:x.status,message:(x.json&&x.json.error&&x.json.error.message)||''}}
+function gemCheck(x){if(x.status===429)throw{code:'rate_limited',daily:/per ?day|PerDay|daily/i.test(JSON.stringify(x.json||{}))};if(!(x.status>=200&&x.status<300))throw{code:'http',status:x.status,message:(x.json&&x.json.error&&x.json.error.message)||''}}
 const gemText=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
 function rankText(j){
   const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))
@@ -408,16 +408,12 @@ async function ensureModel(){if(S.model)return S.model;const x=await gem('models
 // generateContent with retries: on overload (503/500) or per-model quota (429) wait a moment, then try the next text model
 async function genAny(body){
   const pref=await ensureModel(),first=(genAny.ok&&Date.now()-genAny.at<6e5)?genAny.ok:pref;
-  const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4);let last;
-  for(let round=0;round<2;round++){
-    for(let i=0;i<list.length;i++){
-      const x=await gem('models/'+encodeURIComponent(list[i])+':generateContent',body);
-      if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;return x}
-      last=x;if(![429,500,503,504].includes(x.status))gemCheck(x);
-      if(i===0&&round===0)toast('Gemini está lento: pruebo con otro modelo…');
-      await new Promise(r=>setTimeout(r,500));
-    }
-    await new Promise(r=>setTimeout(r,2500));
+  const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,2);let last;
+  for(let i=0;i<list.length;i++){
+    const x=await gem('models/'+encodeURIComponent(list[i])+':generateContent',body);
+    if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;return x}
+    last=x;if(![429,500,503,504].includes(x.status))gemCheck(x);
+    if(i===0&&list.length>1){toast('Gemini está ocupado: pruebo con otro modelo…');await new Promise(r=>setTimeout(r,800))}
   }
   gemCheck(last);return last;
 }
@@ -428,7 +424,7 @@ async function ask(system,prompt){
 }
 function errMsg(e){
   if(!e)return'Algo falló. Intenta de nuevo.';
-  if(e.code==='rate_limited')return'Llegaste al límite gratuito por minuto de Gemini. Espera un minuto y sigue.';
+  if(e.code==='rate_limited')return e.daily?'Se acabó el cupo gratuito de hoy de Gemini para esta función. Se renueva a las 5:00 de la mañana (hora de Chile). La conversación por voz en vivo sigue funcionando.':'Llegaste al límite gratuito por minuto de Gemini. Espera un minuto y sigue.';
   if(e.code==='no_key')return'Falta tu clave de Gemini: ve a Ajustes.';
   if(e.code==='no_engine')return'El tutor aún no está listo en esta vista. Espera unos segundos.';
   if(e.code==='not_granted')return'No diste permiso para usar la IA en esta página.';
@@ -538,7 +534,7 @@ function renderHome(){
   const lc=$('#hLangs');lc.innerHTML='';if(S.langs.length>1)S.langs.forEach(c=>{const b=el('button',null,LG(c).n);b.setAttribute('aria-pressed',c===S.cur);b.onclick=()=>{S.cur=c;save();renderHome()};lc.append(b)});
   $('#hLvl').textContent=p.level;$('#hLvlTxt').textContent=LVT[p.level]+' · '+p.sessions.length+(p.sessions.length===1?' sesión':' sesiones');
   const sk=$('#hSk');sk.innerHTML='';Object.keys(SKN).forEach(k=>{const r=el('div','sk');const bar=el('span');const i=el('i');i.style.width=Math.round(p.skills[k])+'%';bar.append(i);r.append(el('span',null,SKN[k]),bar,el('strong',null,String(Math.round(p.skills[k]))));sk.append(r)});
-  const pv=p.skills.pron;$('#hPrV').textContent=pv==null?'—':String(Math.round(pv));$('#hPrI').style.width=(pv||0)+'%';
+
   const last=p.sessions[p.sessions.length-1];$('#hLast').hidden=!last;
   if(last){$('#hSum').textContent=last.summary;$('#hHw').textContent=p.homework||'—';$('#hFoc').textContent=p.focus||'—'}
   const er=p.errors.slice().sort((a,b)=>b.n-a.n).slice(0,4);$('#hErrC').hidden=!er.length;const ul=$('#hErr');ul.innerHTML='';
@@ -546,19 +542,28 @@ function renderHome(){
   $('#hVocC').hidden=!p.vocab.length;$('#hVocN').textContent=p.vocab.length;const vl=$('#hVoc');vl.innerHTML='';
   p.vocab.slice(-8).reverse().forEach(v=>{const li=el('li');li.append(el('strong',null,v.w),el('span','mute',' — '+v.es));vl.append(li)});
   $('#hCalls').textContent=S.calls.length?S.calls.join(' y ')+' hrs':'Sin horario definido';
-  const up=$('#hUp');up.innerHTML='';up.hidden=!(!p.assessed||p.checkReady);
+  const up=$('#hUp');up.innerHTML='';up.hidden=true;if(0){
   if(!p.assessed){up.append(el('h3',null,'Mide tu nivel real en '+L.n),el('p',null,'Test de 6 preguntas, unos 8 minutos. '+L.t+' no te corrige durante el test; al final verás tu nivel y en qué trabajar.'));const b=el('button',null,'Hacer el test ahora');b.onclick=()=>startSession('test');up.append(b)}
   else if(p.checkReady){const nx=nextLv(p.level);up.append(el('h3',null,'¡Listo para el control de '+nx+'!'),el('p',null,'Dominas '+mastered(p)+' de 6 objetivos de '+p.level+'. Un control de 4 tareas decide si subes.'));const b=el('button',null,'Hacer el control');b.onclick=()=>startSession('check');const n=el('button',null,'Más tarde');n.style.marginLeft='8px';n.onclick=()=>{p.checkReady=false;save();renderHome()};up.append(b,n)}
+  }
   $('#hRL').textContent=p.level;$('#hRN').textContent=p.level==='C2'?'maestría':nextLv(p.level);
-  $('#hRS').textContent=mastered(p)+' de 6 objetivos dominados (cada uno se domina al lograrlo en 2 sesiones). Para el control de subida necesitas 5 objetivos y nota promedio 75; hoy tienes '+Math.round(avgSk(p))+'.';
+  $('#hRS').textContent='Tu nivel se ajusta solo con cada conversación. '+mastered(p)+' de 6 objetivos logrados en este nivel.';
   const nxo=nextObj(p);const ol=$('#hObj');ol.innerHTML='';
   objList(p.level).forEach(o=>{const c=Math.min(p.obj[o.id]||0,2);const li=el('li',c?'p'+c:'');li.append(el('i'));const t=el('span',o.id===nxo.id&&c<2?'nx':null,o.t+(o.id===nxo.id&&c<2?' · próxima sesión':''));li.append(t);ol.append(li)});
-  $('#hTestB').textContent=p.assessed?'Repetir el test de nivel':'Hacer el test de nivel';$('#hTestB').onclick=()=>startSession('test');
+  renderFocus();
   const hs=p.sessions.slice(-12).filter(x=>x.scores&&x.scores.flu!=null);$('#hTr').hidden=hs.length<2;const tb=$('#hTrB');tb.innerHTML='';
   hs.forEach(x=>{const v=Math.round(((+x.scores.flu||0)+(+x.scores.voc||0)+(+x.scores.gram||0))/3);const i=el('i');i.style.height=Math.max(4,v)+'%';i.title=x.date+': '+v;tb.append(i)});
   $('#hEngine').textContent=inClaude?'Vista de prueba en Claude · el tutor usa Claude':'Motor: Gemini · '+(S.model||'sin modelo');
 }
 $('#hSet').onclick=()=>{renderSetup();show('setup')};
+const FOCI=[['libre','Conversación libre','Open conversation: follow whatever the learner wants to talk about; no fixed objective.'],
+ ['area','Mi área técnica','Professional conversation in the learner\'s technical field: realistic cases, procedures, meetings with colleagues and the technical vocabulary of that field.'],
+ ['trabajo','Trabajo y reuniones','Work situations: meetings, presenting ideas, negotiating, emails read aloud, job interviews.'],
+ ['viajes','Viajes','Travel: airports, hotels, restaurants, directions, small problems on a trip, meeting people abroad.'],
+ ['diario','Día a día','Everyday life: family, plans, hobbies, news, shopping, opinions.']];
+function renderFocus(){const b=$('#hFocus');if(!b)return;b.innerHTML='';const cur=S.focusMode||'libre';
+  FOCI.forEach(([k,t])=>{const c=el('button','chip'+(k===cur?' on':''),k==='area'&&S.field?'Mi área: '+S.field:t);c.setAttribute('aria-pressed',k===cur);c.onclick=()=>{S.focusMode=k;save();renderFocus()};b.append(c)})}
+function focusLine(){const f=FOCI.find(x=>x[0]===(S.focusMode||'libre'))||FOCI[0];return `\nCONVERSATION FOCUS chosen by the learner for today: ${f[1]} — ${f[2]}${f[0]==='area'&&!S.field?' Ask early what they study or work in.':''}\nThe learner may give you instructions by voice at any moment (in Spanish or the target language): change topic or focus, speak slower or faster, correct more or less, explain a word, start or stop a role-play, or simply talk freely. Follow such instructions immediately and naturally, then continue in the target language.`}
 $('#hGo').onclick=()=>startSession('practice');
 $('#hChat').onclick=()=>ring();
 /* ---------- incoming call ---------- */
@@ -639,7 +644,7 @@ async function nudge(){
 
 const TEST_STAGES=['Introduce yourself: your name, where you live and what you do for work (A2).','Describe a typical working day and your routine (A2-B1).','Tell about a past experience with a client or a problem at work and how it ended (B1).','Hypothetical: what would you do if a big client cancelled a deal at the last minute? (B2)','Give and defend your opinion on a professional topic in your field, then respond to a counter-argument (B2-C1).','Abstract and nuanced: how will technology change your industry in ten years, and how should professionals prepare? (C1)'];
 function checkStages(p){const nx=nextLv(p.level);return objList(nx).slice(0,4).map(o=>'Task testing this '+nx+' can-do (described in Spanish): '+o.t)}
-async function startSession(mode){mode=['test','check'].includes(mode)?mode:'practice';
+async function startSession(mode){mode='practice';
   if(!inClaude&&!hasAI()){renderSetup();show('setup');toast(S.guest||S.proxy?'Primero escribe tu clave personal.':'Primero conecta tu clave de Gemini.');return}
   const L=LG(S.cur),p=prof(S.cur);
   show('session');stopRing();paintAv();openKb(false);log.innerHTML='';$('#hints').hidden=true;setMsg('');$('#sub').hidden=true;
@@ -753,14 +758,7 @@ async function finish(){
   if(!sess||sess.ended)return;sess.ended=true;clearNudge();micStop();
   if(sess.turns<2){sysLine('Sesión muy corta: no la registro en tu progreso.');return}
   busy=true;setAv('thinking','Preparando tu informe…');
-  if(sess.auto&&!sess.lang){
-    try{const d=await ask('You identify languages. Return only JSON.',`Which language did the learner practise in this call (ignore Spanish lines)? Choose one code from: ${LANGS.map(l=>l[0]+' = '+l[2]).join('; ')}.\nCONVERSATION:\n${transcript()}\nReturn ONLY JSON: {"lang":"code or null"}`);
-      const c=String(d.lang||'');if(!LG0(c)){busy=false;setAv('idle','');sysLine('No pude detectar el idioma de esta sesión, así que no la registro.');return}
-      sess.lang=c;if(!S.langs.includes(c))S.langs.push(c);S.cur=c;save();sysLine('Idioma detectado: '+LG(c).n+'.');sess.obj=null}
-    catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar informe');b.onclick=()=>{sess.ended=false;b.remove();finish()};log.append(b);return}
-  }
-  const p=prof(S.cur);
-  if(sess.mode!=='practice')return assess(p);
+  let p=prof(S.cur);
   try{
     const r=await ask(sys(),`You are now writing the post-call report. LEARNER PROFILE BEFORE THE CALL: ${profileBrief()}
 SESSION PLAN: ${JSON.stringify(sess.plan)}
@@ -769,7 +767,7 @@ ${sess.hist.map(h=>(h.r==='t'?'Tutor: ':'Learner: ')+h.x).join('\n')}
 
 Evaluate only the learner's lines, against CEFR ${p.level}.
 Return ONLY JSON:
-{"summary_es":"2-3 sentences in Spanish on how it went, specific and encouraging",
+{${sess.auto?`"lang":"code of the language the learner practised (ignore Spanish lines), one of: ${LANGS.map(l=>l[0]).join(', ')}",`:''}"summary_es":"2-3 sentences in Spanish on how it went, specific and encouraging",
 "scores":{"flu":0-100,"voc":0-100,"gram":0-100},
 "errors":[{"pattern_es":"short name of the error type in Spanish","example":"what the learner said","fix":"correct form"}],
 "vocab":[{"w":"useful word or phrase from this session","es":"Spanish meaning"}],
@@ -781,7 +779,8 @@ Return ONLY JSON:
 "level_signal":"up" if the learner clearly performed above ${p.level} with few errors, "down" if clearly below, else "stay",
 "objectives_met":[ids from this list that the learner clearly performed well in this call: ${JSON.stringify(objList(p.level))}]}
 At most 4 errors and 6 vocab items.`);
-    busy=false;setAv('idle','');merge(p,r);r.notes=adapt(p,r);report(r);
+    if(sess.auto){const c=String(r.lang||'');if(LG0(c)){if(!S.langs.includes(c))S.langs.push(c);S.cur=c;p=prof(c);sysLine('Idioma detectado: '+LG(c).n+'.')}}
+    sess.est=r.cefr_estimate;busy=false;setAv('idle','');merge(p,r);r.notes=adapt(p,r);report(r);
   }catch(e){busy=false;setAv('idle','');sysLine(errMsg(e));const b=el('button','pri','Reintentar informe');b.onclick=()=>{sess.ended=false;b.remove();finish()};log.append(b)}
 }
 function merge(p,r){
@@ -799,11 +798,11 @@ function merge(p,r){
 function adapt(p,r){
   const n=[];
   if(!S.fieldLock&&r.field_es&&String(r.field_es).trim()){const f=String(r.field_es).trim();if(f.toLowerCase()!==String(S.field).toLowerCase()){S.field=f;n.push('Área detectada: '+f+'.')}}
-  const est=String(r.cefr_estimate||'');
-  if(!p.assessed&&LV.includes(est)){p.level=est;p.assessed='auto';n.push('Nivel detectado: '+est+' ('+LVT[est]+').')}
-  else{const sg=p.sessions.slice(-3).map(s=>s.signal);const i=LV.indexOf(p.level);
-    if(sg.length===3&&sg.every(x=>x==='down')&&i>0){p.level=LV[i-1];p.obj={};n.push('Ajusté tu nivel a '+p.level+' para que avances más cómodo.')}
-    else if(sg.length===3&&sg.every(x=>x==='up')&&p.level!=='C2'&&!p.checkReady){p.checkReady=true;n.push('Vas por sobre tu nivel: tienes listo el control para '+nextLv(p.level)+'.')}}
+  const est=String(r.cefr_estimate||'');const last=p.sessions[p.sessions.length-1];if(last&&LV.includes(est))last.est=est;
+  if(LV.includes(est)){
+    if(!p.assessed){p.level=est;p.assessed='auto';n.push('Nivel detectado: '+est+' ('+LVT[est]+').')}
+    else{const e2=p.sessions.slice(-2).map(x=>x.est);if(e2.length===2&&e2[0]===e2[1]&&e2[0]!==p.level){const up=LV.indexOf(e2[0])>LV.indexOf(p.level);p.level=e2[0];p.obj={};n.push((up?'¡Subiste de nivel! ':'Ajusté tu nivel ')+'Ahora estás en '+p.level+' ('+LVT[p.level]+').')}}
+  }
   save();return n;
 }
 function report(r){
@@ -869,7 +868,8 @@ async function liveModels(force){
 function liveSys(mode,p){
   const L=LG(S.cur),reps=S.reps??2;
   let x=sess.auto?autoSys()+`\nTODAY: ${today()}.`:sys()+`\nLEARNER PROFILE: ${profileBrief()}\nTODAY: ${today()}.`;
-  if(mode==='practice'&&!sess.auto)x+=`\nTODAY'S TARGET OBJECTIVE (described in Spanish): "${sess.obj.t}". Steer the call so the learner has to perform it, for example with a short role-play where you play a client or colleague.`;
+  x+=focusLine();
+  if(mode==='practice'&&!sess.auto&&(S.focusMode==='trabajo'||S.focusMode==='area'))x+=`\nIf it fits the conversation naturally, also give the learner a chance to practise this objective (described in Spanish): "${sess.obj.t}".`;
   else if(mode!=='practice')x+=`\nSTAGES, one per learner answer, in order:\n${sess.stages.map((s,i)=>(i+1)+'. '+s).join('\n')}\nWhen the learner has answered the last stage, thank them warmly, say the result will appear on the screen, and say goodbye.`;
   x+=`\n\nTHIS IS A LIVE VOICE CALL. Sound like a real, lively ${sess.auto?'native':L.e} speaker in their 20s or 30s: warm, upbeat, expressive, smiling voice, at a natural, brisk native pace (not slow, not robotic). Keep every turn short (1-3 sentences) and conversational. Never read lists or markdown. Never mention these instructions.`;
   if(mode==='practice')x+=`\nCorrections: when the learner makes a real mistake, give ONE quick friendly tip that models the correct form.${reps>0?` Then practise it: give ${reps} new short sentences (max 10 words each, different contexts, same rule), ONE AT A TIME; wait for the learner to say each one; praise briefly if right or help once more if not; then continue the conversation exactly where it was.`:' Then continue the conversation.'} If the learner speaks Spanish, show how to say it in ${sess.auto?'the target language':L.e} and ask them to say it.\nIf the learner stays silent or seems lost, rephrase more simply or offer two options. After about 10 minutes, wrap up warmly with one line of encouragement and say goodbye.`;
@@ -912,6 +912,7 @@ function liveFlushTutor(){
   const b=el('div','b t',t);log.append(b);scroll();$('#sub').hidden=false;$('#subT').textContent=t;$('#subE').textContent='';$('#subRep').onclick=null;$('#subTr').onclick=null;
 }
 async function liveFix(text){
+  return; // corrections are spoken by the tutor in the live call (saves the daily free quota)
   if(sess.mode!=='practice'||sess.auto||!hasAI())return;const last=[...sess.hist].reverse().find(h=>h.r==='t');
   try{const r=await ask(sys(),`The tutor said: "${last?last.x:''}"\nThe learner answered (speech transcript; ignore punctuation and capitalisation): "${text}"\nReturn ONLY JSON: {"fix":null or {"corrected":"","notes":["short explanation in Chilean Spanish of each real mistake"]},"natural":"a more natural way to say it, or null","scores":{"flu":0-100,"voc":0-100,"gram":0-100}}`);
     if(!sess||sess.ended)return;feedback(r);if(r.scores)sess.scores.push(r.scores);if(!(r.fix&&r.fix.corrected))happy()}catch(e){}
@@ -1015,7 +1016,7 @@ Return ONLY JSON: {"t":"sentence","es":"Spanish translation","focus_es":"the sou
   }catch(e){$('#pSay').textContent=errMsg(e)}
   pBusy=false;
 }
-$('#hPron').onclick=openPron;
+
 $('#pBack').onclick=()=>{pStop(true);renderHome();show('home')};
 $('#pNext').onclick=()=>newPhrase();
 $('#pAgain').onclick=()=>{$('#pRes').hidden=true;$('#pRec').click()};
