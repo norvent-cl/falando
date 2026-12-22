@@ -381,14 +381,18 @@ const hasAI=()=>!!(S.key||(S.proxy&&S.proxy.n&&S.proxy.k));
 function devId(){if(!S.dev){const a=new Uint8Array(16);crypto.getRandomValues(a);S.dev=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');save()}return S.dev}
 const famBody=o=>JSON.stringify({code:S.proxy.c,who:S.proxy.n,key:S.proxy.k,qr:S.qr,dev:devId(),...o});
 async function gem(path,body){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),body?30000:15000);
+  try{return await gem0(path,body,ac.signal)}catch(e){if(ac.signal.aborted)return{status:504,json:{error:{message:'Gemini tardó demasiado en responder.'}}};throw e}finally{clearTimeout(tm)}
+}
+async function gem0(path,body,signal){
   if(S.proxy){
     const model=body?decodeURIComponent(path.slice(7).split(':')[0]):undefined;
-    let r;try{r=await fetch(S.proxy.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:famBody({action:body?'generate':'models',model,body})})}catch(e){throw{code:'http',status:0,message:'No pude conectar con el servidor familiar.'}}
+    let r;try{r=await fetch(S.proxy.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:famBody({action:body?'generate':'models',model,body}),signal})}catch(e){throw{code:'http',status:0,message:'No pude conectar con el servidor familiar.'}}
     if(!r.ok)throw{code:'http',status:r.status,message:'El servidor familiar no respondió.'};
     const j=await r.json();return{status:j.status,json:j.body||{}};
   }
   if(!S.key)throw{code:'no_key'};
-  const r=await fetch(G+path,body?{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify(body)}:{headers:{'x-goog-api-key':S.key}});
+  const r=await fetch(G+path,body?{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify(body),signal}:{headers:{'x-goog-api-key':S.key},signal});
   let j={};try{j=await r.json()}catch(e){}return{status:r.status,json:j};
 }
 function gemCheck(x){if(x.status===429)throw{code:'rate_limited'};if(!(x.status>=200&&x.status<300))throw{code:'http',status:x.status,message:(x.json&&x.json.error&&x.json.error.message)||''}}
@@ -403,14 +407,17 @@ function rankText(j){
 async function ensureModel(){if(S.model)return S.model;const x=await gem('models?pageSize=200');gemCheck(x);const ms=rankText(x.json);S.models=ms;S.model=ms[0]||'gemini-3.5-flash';save();return S.model}
 // generateContent with retries: on overload (503/500) or per-model quota (429) wait a moment, then try the next text model
 async function genAny(body){
-  const pref=await ensureModel(),first=(genAny.ok&&Date.now()-genAny.at<6e5)?genAny.ok:pref;const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4);let last;
-  for(let i=0;i<list.length;i++){
-    for(let t=0;t<2;t++){
+  const pref=await ensureModel(),first=(genAny.ok&&Date.now()-genAny.at<6e5)?genAny.ok:pref;
+  const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4);let last;
+  for(let round=0;round<2;round++){
+    for(let i=0;i<list.length;i++){
       const x=await gem('models/'+encodeURIComponent(list[i])+':generateContent',body);
-      if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;return x}last=x;
-      if(![429,500,503,504].includes(x.status))gemCheck(x);
-      if(x.status===429)break;await new Promise(r=>setTimeout(r,1200*(t+1)));
+      if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;return x}
+      last=x;if(![429,500,503,504].includes(x.status))gemCheck(x);
+      if(i===0&&round===0)toast('Gemini está lento: pruebo con otro modelo…');
+      await new Promise(r=>setTimeout(r,500));
     }
+    await new Promise(r=>setTimeout(r,2500));
   }
   gemCheck(last);return last;
 }
@@ -877,10 +884,10 @@ function toPCM16b64(f,rate){
 function livePlay(b64){
   const L=live;if(!L||!L.out)return;const bin=atob(b64),n=bin.length>>1,buf=L.out.createBuffer(1,n,24000),ch=buf.getChannelData(0);
   for(let i=0;i<n;i++){let x=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(x>=32768)x-=65536;ch[i]=x/32768}
-  const src=L.out.createBufferSource();src.buffer=buf;src.connect(L.an);const t=Math.max(L.out.currentTime+0.04,L.nextT);src.start(t);L.nextT=t+buf.duration;L.srcs.push(src);src.onended=()=>{if(live)live.srcs=live.srcs.filter(s=>s!==src)};
+  const src=L.out.createBufferSource();src.buffer=buf;src.connect(L.an);const t=Math.max(L.out.currentTime+0.04,L.nextT);src.start(t);L.nextT=t+buf.duration;L.until=Date.now()+(L.nextT-L.out.currentTime)*1000;if(L.out.state==='suspended'){try{L.out.resume()}catch(e){}}L.srcs.push(src);src.onended=()=>{if(live)live.srcs=live.srcs.filter(s=>s!==src)};
 }
-function liveHush(){if(!live)return;live.srcs.forEach(s=>{try{s.stop()}catch(e){}});live.srcs=[];live.nextT=0}
-const liveTalking=()=>!!(live&&live.out&&live.out.currentTime<live.nextT);
+function liveHush(){if(!live)return;live.srcs.forEach(s=>{try{s.stop()}catch(e){}});live.srcs=[];live.nextT=0;live.until=0}
+const liveTalking=()=>!!(live&&Date.now()<(live.until||0));
 function liveLoop(){
   if(!live)return;const a=$('#av'),t=liveTalking();
   if(t){live.an.getFloatTimeDomainData(live.buf);let e=0;for(const x of live.buf)e+=x*x;const rms=Math.sqrt(e/live.buf.length);
@@ -888,9 +895,16 @@ function liveLoop(){
   else{a.dataset.s=live.muted?'idle':'listening';a.dataset.m=a.dataset.mood==='happy'?'smile':'rest';$('#state').textContent=live.muted?'Micrófono en pausa':'Te escucho…'}
   live.raf=requestAnimationFrame(liveLoop);
 }
+function liveWatch(){
+  if(!live)return;const L=live;clearTimeout(L.wd);
+  L.wd=setTimeout(()=>{if(live!==L||!sess||sess.ended)return;
+    if(!L.nudged){L.nudged=true;try{L.ws.send(JSON.stringify({realtimeInput:{text:'(Please go on with the conversation now.)'}}))}catch(e){}liveWatch()}
+    else{L.nudged=false;toast('La conexión se trabó. Reconectando…');L.resume=true;try{L.ws.close()}catch(e){}}
+  },12000);
+}
 function liveFlushUser(){
   const t=(live.uIn||'').trim();live.uIn='';$('#live').textContent='';if(!t)return;
-  log.append(el('div','b u',t));scroll();sess.hist.push({r:'u',x:t});sess.turns++;liveFix(t);
+  log.append(el('div','b u',t));scroll();sess.hist.push({r:'u',x:t});sess.turns++;liveFix(t);liveWatch();
   if(sess.mode!=='practice')$('#plan').textContent=(sess.mode==='test'?'Test de nivel':'Control de nivel')+' · '+(sess.turns>=sess.stages.length?'terminando':'pregunta '+(sess.turns+1)+' de '+sess.stages.length);
 }
 function liveFlushTutor(){
@@ -916,7 +930,7 @@ async function startLive(mode,L,p){
     await live.inp.audioWorklet.addModule(url);
     const srcN=live.inp.createMediaStreamSource(live.stream);live.node=new AudioWorkletNode(live.inp,'pcm-cap');srcN.connect(live.node);
     live.node.port.onmessage=e=>{const L2=live;if(!L2||!L2.ws||L2.ws.readyState!==1||L2.muted)return;
-      if(S.halfDuplex!==false&&(liveTalking()||(L2.out.currentTime<L2.nextT+.25)))return; // don't send the tutor's own voice back on speakerphone
+      if(S.halfDuplex!==false&&Date.now()<(L2.until||0)+250)return; // don't send the tutor's own voice back on speakerphone
       L2.ws.send(JSON.stringify({realtimeInput:{audio:{data:toPCM16b64(e.data,rate),mimeType:'audio/pcm;rate=16000'}}}))};
   }catch(e){liveStop();return liveFallback('No pude usar el micrófono: permite el micrófono para Charlix en tu navegador.')}
   liveConnect();
@@ -930,16 +944,17 @@ async function liveConnect(){
     catch(e){liveStop();return liveFallback('El servidor familiar no entregó el permiso de voz en vivo.')}
     if(live!==L)return}
   const ws=new WebSocket(url);L.ws=ws;L.got=false;
-  ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICES[avKey(S.cur)]||'Leda'}}}},systemInstruction:{parts:[{text:liveSys(L.mode,prof(S.cur))}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICES[avKey(S.cur)]||'Leda'}}}},systemInstruction:{parts:[{text:liveSys(L.mode,prof(S.cur))+(L.resume&&sess.hist.length?'\n\nTHE CALL DROPPED FOR A MOMENT. CONVERSATION SO FAR:\n'+transcript()+'\nContinue from exactly this point. Do not greet again and do not repeat questions already answered.':'')}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
   ws.onmessage=async ev=>{
     let m;try{m=JSON.parse(typeof ev.data==='string'?ev.data:await ev.data.text())}catch(e){return}
     if(!live||live.ws!==ws)return;
     if(m.setupComplete){busy=false;live.model=model;S.liveModel=model;save();$('#state').textContent='';
+      if(L.resume){L.resume=false;ws.send(JSON.stringify({realtimeInput:{text:'(We are back after a short drop. Without greeting again, continue exactly where you left off'+(sess.mode!=='practice'?': react briefly to the last answer and ask the next stage.':'.')+')'}}));return}
       ws.send(JSON.stringify({realtimeInput:{text:`(The call just connected. Greet ${S.name||'the learner'} by name and start right away${prof(S.cur).sessions.length?', briefly recalling the last session or the homework':''}.)`}}));return}
     const sc=m.serverContent;
     if(sc){
       if(sc.inputTranscription&&sc.inputTranscription.text){live.uIn+=sc.inputTranscription.text;$('#live').textContent=live.uIn.trim()}
-      if(sc.modelTurn&&sc.modelTurn.parts){if(live.uIn.trim())liveFlushUser();for(const pt of sc.modelTurn.parts){const d=pt.inlineData||pt.inline_data;if(d&&d.data){live.got=true;if(!live.drop)livePlay(d.data)}}}
+      if(sc.modelTurn&&sc.modelTurn.parts){if(live.uIn.trim())liveFlushUser();for(const pt of sc.modelTurn.parts){const d=pt.inlineData||pt.inline_data;if(d&&d.data){live.got=true;clearTimeout(live.wd);live.nudged=false;if(!live.drop)livePlay(d.data)}}}
       if(sc.outputTranscription&&sc.outputTranscription.text){live.mOut+=sc.outputTranscription.text;$('#sub').hidden=false;$('#subT').textContent=live.mOut.trim()}
       if(sc.interrupted){liveHush();live.drop=false;liveFlushTutor()}
       if(sc.turnComplete){live.drop=false;if(live.uIn.trim())liveFlushUser();liveFlushTutor();
@@ -951,7 +966,7 @@ async function liveConnect(){
     if(!live||live.ws!==ws||!sess||sess.ended)return;
     if(!live.got&&live.mi<live.models.length-1){live.mi++;return liveConnect()} // quota or model problem: try the next live model
     if(!live.got){S.liveModels=[];save();const why=e.reason||('código '+e.code);liveStop();return liveFallback('La voz en vivo no está disponible con tu clave ('+why+').')}
-    toast('Se cortó la conexión. Reconectando…');live.mi=live.models.indexOf(live.model);liveConnect();
+    if(!live.resume)toast('Se cortó la conexión. Reconectando…');live.resume=true;live.mi=Math.max(0,live.models.indexOf(live.model));liveConnect();
   };
 }
 function liveStop(){
