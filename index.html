@@ -478,7 +478,7 @@ function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speak
 function renderSetup(){
   $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;$('#sField').value=S.fieldLock?S.field:'';$('#sFieldHint').textContent=S.field&&!S.fieldLock?'Detectada: '+S.field+'. Escribe otra para fijarla.':'Si lo dejas vacío, el tutor la detecta solo al conversar.';
   $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;
-  $('#keyBox').hidden=inClaude||!!S.guest;$('#famJoin').hidden=inClaude||!!(S.proxy&&S.proxy.n)||(!!S.key&&!S.guest);$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
+  $('#keyBox').hidden=inClaude||!!S.guest;$('#famJoin').hidden=inClaude||!!(S.proxy&&S.proxy.n);$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
   const box=$('#sLangs');box.innerHTML='';
   LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
   fillModels();showSub();
