@@ -83,7 +83,7 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
     <h1>Configura Charlix</h1>
     <p class="mute">Tu tutor usa estos datos para preparar cada conversación.</p>
     <label class="f">¿Cómo te llamo?<input id="sName" autocomplete="given-name" placeholder="Tu nombre"></label>
-    <div class="f keybox" id="famJoin" style="margin-top:0"><div style="font-weight:600;margin-bottom:6px">¿Te llegó una tarjeta de Charlix?</div><label class="f" style="margin-top:0">Tu nombre<input id="famWho" autocomplete="off" autocapitalize="words" placeholder="Como sale en tu tarjeta"></label><label class="f">Tu clave personal<input id="famIn" autocomplete="off" autocapitalize="words" placeholder="¿Adivinaste cuál es?"></label><button type="button" id="famJoinB">Entrar</button> <small id="famJoinMsg">Primero abre Charlix con el código QR de tu tarjeta. La clave no sale en la tarjeta: ¡tienes que adivinarla!</small></div>
+    <div class="f keybox" id="famJoin" style="margin-top:0"><div style="font-weight:600;margin-bottom:6px">¿Te llegó una tarjeta de Charlix?</div><label class="f" style="margin-top:0">Tu nombre<input id="famWho" name="charlix-persona" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Como sale en tu tarjeta"></label><label class="f">Tu clave personal<input id="famIn" name="charlix-clave" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="¿Adivinaste cuál es?"></label><button type="button" id="famJoinB">Entrar</button> <small id="famJoinMsg">Primero abre Charlix con el código QR de tu tarjeta. La clave no sale en la tarjeta: ¡tienes que adivinarla!</small></div>
     <div class="f">Idiomas que quieres practicar<div class="chips" id="sLangs"></div></div>
     <div class="row2">
       <label class="f">Nivel de partida<select id="sLevel"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select><small>B2 = medio alto</small></label>
@@ -478,7 +478,7 @@ function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speak
 function renderSetup(){
   $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;$('#sField').value=S.fieldLock?S.field:'';$('#sFieldHint').textContent=S.field&&!S.fieldLock?'Detectada: '+S.field+'. Escribe otra para fijarla.':'Si lo dejas vacío, el tutor la detecta solo al conversar.';
   $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;
-  $('#keyBox').hidden=inClaude||!!S.guest;$('#famJoin').hidden=inClaude||!!(S.proxy&&S.proxy.n);$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
+  $('#keyBox').hidden=inClaude||!!S.guest;$('#famJoin').hidden=inClaude||!!(S.proxy&&S.proxy.n);if(S.qr&&!(S.proxy&&S.proxy.n)){$('#famWho').value=S.qr;$('#famWho').readOnly=true;$('#famIn').value='';$('#sName').value=S.qr}$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
   const box=$('#sLangs');box.innerHTML='';
   LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
   fillModels();showSub();
@@ -1092,7 +1092,7 @@ $('#famJoinB').onclick=async()=>{const who=$('#famWho').value.trim(),v=$('#famIn
   catch(e){const t=e.message||'';m.textContent=/lista|clave no es|QR|otro teléfono|Teléfono|Código/.test(t)?t+(/[!.]$/.test(t)?'':'.'):'No pude conectar: revisa tu internet e intenta de nuevo.'}
 };
 /* personal QR: ?q=<name> identifies whose card opened the app (kept in the URL so an iPhone home-screen icon keeps it) */
-(function(){try{const q=new URLSearchParams(location.search).get('q');if(q){S.qr=unb64u(q);save()}}catch(e){}})();
+(function(){try{const q=new URLSearchParams(location.search).get('q');if(q){const w=unb64u(q);if(w!==S.qr&&!(S.proxy&&S.proxy.n))S.name='';S.qr=w;save()}}catch(e){}})();
 if(S.proxy&&S.proxy.n&&!S.proxy.k){S.proxy.n='';save()}
 (function acceptFamily(){
   const h=location.hash;if(!h.startsWith('#fam='))return;
