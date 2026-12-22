@@ -105,8 +105,6 @@ select,input,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
       <label class="f" style="margin-top:0">Clave de Gemini<input id="sKey" type="password" autocomplete="off" placeholder="Pega aquí tu clave de Google AI Studio"><small>Se guarda solo en este teléfono. Se crea gratis en aistudio.google.com → Get API key.</small></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="sTest">Conectar y elegir modelo</button><span id="sKeyMsg" class="small"></span></div>
       <label class="f" id="sModelWrap" hidden>Modelo<select id="sModel"></select></label>
-      <label class="f">Clave de Claude (respaldo, opcional)<input id="sClKey" type="password" autocomplete="off" placeholder="sk-ant-…"><small>Si Gemini está saturado, Charlix sigue con Claude. Se crea en platform.claude.com → API keys. Se guarda solo en este teléfono.</small></label>
-      <label class="f">Clave de OpenAI (respaldo, opcional)<input id="sOaKey" type="password" autocomplete="off" placeholder="sk-…"><small>Si Gemini está saturado, Charlix usa ChatGPT para seguir. Se crea en platform.openai.com → API keys. Se guarda solo en este teléfono.</small></label>
     </div>
     <div class="keybox" id="callBox" style="margin-top:16px">
       <div class="f" style="margin-top:0">Llamadas automáticas<small>Para que tu tutora te llame a las horas de arriba aunque la app esté cerrada. Funciona con la app instalada desde GitHub (ver la guía).</small></div>
@@ -407,89 +405,18 @@ function rankText(j){
   return ok.sort((a,b)=>rank(b)-rank(a));
 }
 async function ensureModel(){if(S.model)return S.model;const x=await gem('models?pageSize=200');gemCheck(x);const ms=rankText(x.json);S.models=ms;S.model=ms[0]||'gemini-3.5-flash';save();return S.model}
-/* ---------- Claude (Anthropic) backup ---------- */
-const CL='https://api.anthropic.com/v1/';
-const hasCL=()=>!genAny.clOff&&!!(S.clKey||(S.proxy&&S.proxy.n&&S.proxy.k));
-async function clCall(path,body){
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),40000);
-  try{
-    if(S.clKey){const h={'x-api-key':S.clKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};if(body)h['Content-Type']='application/json';
-      const r=await fetch(CL+path,body?{method:'POST',headers:h,body:JSON.stringify(body),signal:ac.signal}:{headers:h,signal:ac.signal});let j={};try{j=await r.json()}catch(e){}return{status:r.status,json:j}}
-    const r=await fetch(S.proxy.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:famBody({action:'claude',path,body}),signal:ac.signal});const j=await r.json();return{status:j.status,json:j.body||{}};
-  }catch(e){return{status:ac.signal.aborted?504:0,json:{}}}finally{clearTimeout(tm)}
-}
-async function clGenerate(body){
-  const parts=body.contents[0].parts;if(parts.some(p=>p.inline_data))throw{code:'audio_backup'};
-  if(!S.clModel){const x=await clCall('models');
-    if(x.status===401||(x.status===500&&/CLAUDE/.test(JSON.stringify(x.json)))){genAny.clOff=true;throw{code:'http',status:x.status}}
-    const ids=((x.json&&x.json.data)||[]).map(m=>m.id);S.clModel=ids.find(i=>/haiku/.test(i))||ids.find(i=>/sonnet/.test(i))||'claude-haiku-5-5';save()}
-  const sys=((body.systemInstruction&&body.systemInstruction.parts)||[]).map(p=>p.text).join('\n');
-  const x=await clCall('messages',{model:S.clModel,max_tokens:1500,system:sys+'\nReply with a single JSON object only, no other text.',messages:[{role:'user',content:parts.map(p=>p.text).join('\n')}]});
-  if(!(x.status>=200&&x.status<300)){if(x.status===401)genAny.clOff=true;if(x.status===404)S.clModel='';throw{code:'http',status:x.status,message:'Claude: '+((x.json&&x.json.error&&x.json.error.message)||'')}}
-  const out=((x.json.content||[]).find(c=>c.type==='text')||{}).text||'';
-  return{status:200,json:{candidates:[{content:{parts:[{text:out}]}}]}};
-}
-async function backupGenerate(body){
-  let err;
-  if(hasCL()){try{return await clGenerate(body)}catch(e){err=e}}
-  if(hasOA()){try{return await oaGenerate(body)}catch(e){err=e}}
-  throw err||{code:'no_backup'};
-}
-const hasBackup=()=>hasCL()||hasOA();
-/* ---------- ChatGPT (OpenAI) backup ---------- */
-const OA='https://api.openai.com/v1/';
-const hasOA=()=>!genAny.oaOff&&!!(S.oaKey||(S.proxy&&S.proxy.n&&S.proxy.k));
-async function oaCall(path,body,ms){
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms||40000);
-  try{
-    if(S.oaKey){const r=await fetch(OA+path,body?{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.oaKey},body:JSON.stringify(body),signal:ac.signal}:{headers:{'Authorization':'Bearer '+S.oaKey},signal:ac.signal});let j={};try{j=await r.json()}catch(e){}return{status:r.status,json:j}}
-    const r=await fetch(S.proxy.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:famBody({action:'openai',path,body}),signal:ac.signal});const j=await r.json();return{status:j.status,json:j.body||{}};
-  }catch(e){return{status:ac.signal.aborted?504:0,json:{}}}finally{clearTimeout(tm)}
-}
-async function oaModels(){
-  if(S.oaModel&&S.oaAudio!==undefined&&S.oaAudio!==null)return;
-  const x=await oaCall('models');if(x.status===401||(x.status===500&&/OPENAI/.test(JSON.stringify(x.json)))){genAny.oaOff=true;throw{code:'http',status:x.status}}
-  const ids=((x.json&&x.json.data)||[]).map(m=>m.id);
-  const pick=prefs=>prefs.find(p=>ids.includes(p));
-  S.oaModel=pick(['gpt-5-mini','gpt-4.1-mini','gpt-4o-mini'])||ids.filter(i=>/^gpt-[\d.]+.*mini$/.test(i)&&!/audio|realtime|transcribe|tts|search/.test(i)).sort().pop()||'gpt-4o-mini';
-  S.oaAudio=ids.filter(i=>/^gpt-.*audio-preview$/.test(i)&&/mini/.test(i)).sort().pop()||ids.filter(i=>/^gpt-.*audio-preview$/.test(i)).sort().pop()||'';
-  S.oaTr=pick(['gpt-4o-mini-transcribe','gpt-4o-transcribe','whisper-1'])||'whisper-1';save();
-}
-async function oaGenerate(body){
-  await oaModels();
-  const sys=((body.systemInstruction&&body.systemInstruction.parts)||[]).map(p=>p.text).join('\n');
-  const parts=body.contents[0].parts;const text=parts.filter(p=>p.text).map(p=>p.text).join('\n');const au=parts.find(p=>p.inline_data);
-  let x;
-  if(au&&S.oaAudio){
-    x=await oaCall('chat/completions',{model:S.oaAudio,modalities:['text'],messages:[{role:'system',content:sys+'\nAnswer with JSON only.'},{role:'user',content:[{type:'text',text},{type:'input_audio',input_audio:{data:au.inline_data.data,format:'wav'}}]}]});
-    if(!(x.status>=200&&x.status<300))x=null;
-  }
-  if(!x){
-    let prompt=text;
-    if(au){const t=await oaCall('audio/transcriptions',{model:S.oaTr,audio:au.inline_data.data,language:(S.cur||'').split('-')[0]},60000);
-      const heard=(t.json&&t.json.text)||'';prompt=text+'\n\n(No audio is attached here: an automatic transcription of the learner\'s recording heard: "'+heard+'". Judge pronunciation from the differences with the target; words transcribed wrongly were probably mispronounced.)'}
-    x=await oaCall('chat/completions',{model:S.oaModel,response_format:{type:'json_object'},messages:[{role:'system',content:sys},{role:'user',content:prompt}]});
-  }
-  if(!(x.status>=200&&x.status<300)){if(x.status===401)genAny.oaOff=true;throw{code:'http',status:x.status,message:'ChatGPT: '+((x.json&&x.json.error&&x.json.error.message)||'')}}
-  const out=(((x.json.choices||[])[0]||{}).message||{}).content||'';
-  return{status:200,json:{candidates:[{content:{parts:[{text:out}]}}]}};
-}
 // generateContent with retries: on overload (503/500) or per-model quota (429) wait a moment, then try the next text model
 async function genAny(body){
-  let pref;try{pref=await ensureModel()}catch(e){pref=S.model||'gemini-3.5-flash';if(!hasBackup())throw e}
-  const first=(genAny.ok&&Date.now()-genAny.at<6e5)?genAny.ok:pref;
-  const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,hasBackup()?2:4);let last;
-  const hasAudio=body.contents[0].parts.some(p=>p.inline_data);
-  if(!hasAudio&&genAny.useOA&&Date.now()-genAny.useOA<3e5&&hasBackup()){try{return await backupGenerate(body)}catch(e){if(e&&e.code==='audio_backup')throw e}}
+  const pref=await ensureModel(),first=(genAny.ok&&Date.now()-genAny.at<6e5)?genAny.ok:pref;
+  const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4);let last;
   for(let round=0;round<2;round++){
     for(let i=0;i<list.length;i++){
       const x=await gem('models/'+encodeURIComponent(list[i])+':generateContent',body);
-      if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;genAny.useOA=0;return x}
+      if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;return x}
       last=x;if(![429,500,503,504].includes(x.status))gemCheck(x);
-      if(i===0&&round===0)toast(hasBackup()?'Gemini está saturado: sigo con el respaldo…':'Gemini está lento: pruebo con otro modelo…');
-      await new Promise(r=>setTimeout(r,400));
+      if(i===0&&round===0)toast('Gemini está lento: pruebo con otro modelo…');
+      await new Promise(r=>setTimeout(r,500));
     }
-    if(round===0&&hasBackup()){try{const r=await backupGenerate(body);genAny.useOA=Date.now();return r}catch(e){if(e&&e.code==='audio_backup')throw e;if(hasBackup())last={status:e.status||503,json:{error:{message:e.message||''}}}}}
     await new Promise(r=>setTimeout(r,2500));
   }
   gemCheck(last);return last;
@@ -569,7 +496,7 @@ function happy(){const a=$('#av');a.dataset.mood='happy';if(a.dataset.s!=='speak
 /* ---------- setup ---------- */
 function renderSetup(){
   $('#sName').value=S.name;$('#sLevel').value=S.level0;$('#sRate').value=String(S.rate);$('#sGoal').value=S.goal;$('#sInt').value=S.interests;$('#sField').value=S.fieldLock?S.field:'';$('#sFieldHint').textContent=S.field&&!S.fieldLock?'Detectada: '+S.field+'. Escribe otra para fijarla.':'Si lo dejas vacío, el tutor la detecta solo al conversar.';
-  $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;$('#sOaKey').value=S.oaKey||'';$('#sClKey').value=S.clKey||'';
+  $('#sC1').value=S.calls[0]||'';$('#sC2').value=S.calls[1]||'';$('#sHands').checked=S.hands;$('#sReps').value=String(S.reps??2);$('#sAv').value=S.avStyle||'foto';$('#sEng').value=S.engine||'live';$('#sDuplex').checked=S.halfDuplex===false;$('#sKey').value=S.key;
   $('#keyBox').hidden=inClaude||!!S.guest;$('#famJoin').hidden=inClaude||!!(S.proxy&&S.proxy.n);if(S.qr&&!(S.proxy&&S.proxy.n)){$('#famWho').value=S.qr;$('#famWho').readOnly=true;$('#famIn').value='';$('#sName').value=S.qr}$('#claudeNote').hidden=!inClaude;$('#invBox').hidden=inClaude||!!S.guest;if(S.fam){$('#famUrl').value=S.fam.u;$('#famCode').value=S.fam.c}$('#callBox').hidden=inClaude||!!S.guest;
   const box=$('#sLangs');box.innerHTML='';
   LANGS.forEach(l=>{const b=el('button',null,l[1]);b.type='button';b.setAttribute('aria-pressed',S.langs.includes(l[0]));b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on)};b.dataset.c=l[0];box.append(b)});
@@ -589,7 +516,7 @@ $('#sSave').onclick=()=>{
   S.name=$('#sName').value.trim();S.langs=langs;if(!langs.includes(S.cur))S.cur=langs[0];
   S.level0=$('#sLevel').value;S.rate=+$('#sRate').value;S.goal=$('#sGoal').value.trim()||DEF.goal;S.interests=$('#sInt').value.trim();const fd=$('#sField').value.trim();if(fd){S.field=fd;S.fieldLock=true}else S.fieldLock=false;
   S.calls=[$('#sC1').value,$('#sC2').value].filter(Boolean);S.hands=$('#sHands').checked;S.reps=+$('#sReps').value;S.avStyle=$('#sAv').value;S.engine=$('#sEng').value;S.halfDuplex=!$('#sDuplex').checked;
-  const k=$('#sKey').value.trim();if(!S.proxy&&k!==S.key){S.key=k;S.model='';S.models=[]}const ck=$('#sClKey').value.trim();if(ck!==(S.clKey||'')){S.clKey=ck;S.clModel='';genAny.clOff=false}const ok=$('#sOaKey').value.trim();if(ok!==(S.oaKey||'')){S.oaKey=ok;S.oaModel='';S.oaAudio=null;genAny.oaOff=false}
+  const k=$('#sKey').value.trim();if(!S.proxy&&k!==S.key){S.key=k;S.model='';S.models=[]}
   if(!inClaude&&!hasAI()){toast(S.guest||S.proxy?'Primero escribe tu clave personal.':'Falta conectar tu clave de Gemini.');return}
   S.ready=true;save();renderHome();show('home');
 };
@@ -1117,7 +1044,7 @@ The attached audio is the learner reading it. Listen carefully and evaluate the 
 Return ONLY JSON: {"heard":"what you heard","score":0-100,"words":[{"w":"each word of the target, in order","ok":true or false,"note_es":"if not ok: what was wrong, 3-8 words"}],"sounds":[{"s":"sound with IPA and spelling, e.g. /ɐ̃w̃/ (ão)","tip_es":"how to fix it, one or two sentences"}],"verdict_es":"one encouraging sentence"}
 At most 3 sounds. If the audio is silent or unclear, return score 0 and say so in verdict_es.`,blob);
     showPron(r,true)}
-  catch(e){if(e&&e.code==='audio_backup'&&SR){pBusy=false;$('#pLive').textContent='Gemini está saturado y el respaldo no escucha audio: toca Grabar y di la frase otra vez, la evalúo con el texto.';pTextOnly=true;return}$('#pLive').textContent=errMsg(e)}
+  catch(e){$('#pLive').textContent=errMsg(e)}
   pBusy=false;
 }
 async function evalText(heard){
