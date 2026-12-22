@@ -401,12 +401,23 @@ function rankText(j){
   return ok.sort((a,b)=>rank(b)-rank(a));
 }
 async function ensureModel(){if(S.model)return S.model;const x=await gem('models?pageSize=200');gemCheck(x);const ms=rankText(x.json);S.models=ms;S.model=ms[0]||'gemini-3.5-flash';save();return S.model}
+// generateContent with retries: on overload (503/500) or per-model quota (429) wait a moment, then try the next text model
+async function genAny(body){
+  const pref=await ensureModel(),first=(genAny.ok&&Date.now()-genAny.at<6e5)?genAny.ok:pref;const list=[first,...[pref,...(S.models||[])].filter(m=>m!==first)].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4);let last;
+  for(let i=0;i<list.length;i++){
+    for(let t=0;t<2;t++){
+      const x=await gem('models/'+encodeURIComponent(list[i])+':generateContent',body);
+      if(x.status>=200&&x.status<300){if(list[i]!==pref){genAny.ok=list[i];genAny.at=Date.now()}else genAny.ok=null;return x}last=x;
+      if(![429,500,503,504].includes(x.status))gemCheck(x);
+      if(x.status===429)break;await new Promise(r=>setTimeout(r,1200*(t+1)));
+    }
+  }
+  gemCheck(last);return last;
+}
 async function ask(system,prompt){
   if(inClaude){if(!sample)throw{code:'no_engine'};return await sample.json(system+'\n\n'+prompt,{cache:false})}
   if(!hasAI())throw{code:'no_key'};
-  const model=await ensureModel();
-  const x=await gem('models/'+encodeURIComponent(model)+':generateContent',{systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.8}});
-  gemCheck(x);const txt=gemText(x.json);if(!txt)throw{code:'empty'};return parseJSON(txt);
+  const x=await genAny({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.8}});const txt=gemText(x.json);if(!txt)throw{code:'empty'};return parseJSON(txt);
 }
 function errMsg(e){
   if(!e)return'Algo falló. Intenta de nuevo.';
@@ -414,6 +425,7 @@ function errMsg(e){
   if(e.code==='no_key')return'Falta tu clave de Gemini: ve a Ajustes.';
   if(e.code==='no_engine')return'El tutor aún no está listo en esta vista. Espera unos segundos.';
   if(e.code==='not_granted')return'No diste permiso para usar la IA en esta página.';
+  if(e.code==='http'&&[500,503,504].includes(e.status))return'Gemini está saturado en este momento (no es tu clave). Espera unos segundos e intenta de nuevo.';
   if(e.code==='http')return'Gemini respondió con un error ('+e.status+'). '+(e.message||'')+' Revisa la clave o cambia de modelo en Ajustes.';
   if(e instanceof TypeError)return'Sin conexión a internet.';
   return'No pude obtener respuesta. Intenta de nuevo.';
@@ -953,11 +965,22 @@ function liveFallback(msg){busy=false;classicOnce=true;toast(msg+' Uso el modo c
 /* ---------- pronunciation ---------- */
 let pCur=null,pBlob=null,pRecr=null,pStream=null,pTimer=null,pBusy=false;
 const canRecord=!inClaude&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+async function toWav(blob){
+  const C=window.AudioContext||window.webkitAudioContext,O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const ab=await blob.arrayBuffer(),ctx=new C();let buf;try{buf=await new Promise((res,rej)=>ctx.decodeAudioData(ab,res,rej))}finally{try{ctx.close()}catch(e){}}
+  const sr=16000,len=Math.max(1,Math.ceil(buf.duration*sr)),off=new O(1,len,sr),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
+  const d=(await off.startRendering()).getChannelData(0),out=new DataView(new ArrayBuffer(44+d.length*2));
+  const w=(o,t)=>{for(let i=0;i<t.length;i++)out.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');out.setUint32(4,36+d.length*2,true);w(8,'WAVE');w(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+  out.setUint32(24,sr,true);out.setUint32(28,sr*2,true);out.setUint16(32,2,true);out.setUint16(34,16,true);w(36,'data');out.setUint32(40,d.length*2,true);
+  for(let i=0;i<d.length;i++){const x=Math.max(-1,Math.min(1,d[i]));out.setInt16(44+i*2,x<0?x*0x8000:x*0x7fff,true)}
+  return new Blob([out.buffer],{type:'audio/wav'});
+}
 async function askAudio(system,prompt,blob){
+  // Gemini accepts WAV/MP3/AAC/OGG/FLAC but not the WebM that Chrome records: convert to 16 kHz WAV first
+  try{blob=await toWav(blob)}catch(e){}
   const buf=await blob.arrayBuffer();let bin='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
-  const model=await ensureModel();
-  const x=await gem('models/'+encodeURIComponent(model)+':generateContent',{systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:(blob.type||'audio/webm').split(';')[0],data:btoa(bin)}}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}});
-  gemCheck(x);const txt=gemText(x.json);if(!txt)throw{code:'empty'};return parseJSON(txt);
+  const x=await genAny({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:(blob.type||'audio/webm').split(';')[0],data:btoa(bin)}}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}});const txt=gemText(x.json);if(!txt)throw{code:'empty'};return parseJSON(txt);
 }
 const pSys=()=>`You are an expert ${LG(S.cur).e} pronunciation coach for native Spanish speakers from Chile. You know exactly which sounds are hard for them in ${LG(S.cur).e}. Explanations in natural Chilean Spanish with "tú", short and concrete (mouth, tongue, lips, stress).`;
 function openPron(){
